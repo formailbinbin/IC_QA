@@ -1,0 +1,3 @@
+ahb_sram_base_test.sv
+ahb_sram_test.sv
+ahb_sram_burst_test.sv
