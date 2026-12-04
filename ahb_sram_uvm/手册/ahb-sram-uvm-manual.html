@@ -359,10 +359,11 @@
           <li><a href="#s1-1">1.1 协议定位</a></li>
           <li><a href="#s1-2">1.2 地址相位 / 数据相位</a></li>
           <li><a href="#s1-3">1.3 接口信号全解</a></li>
-          <li><a href="#s1-4">1.4 传输类型与突发</a></li>
-          <li><a href="#s1-5">1.5 字节通道与小端映射</a></li>
-          <li><a href="#s1-6">1.6 本项目接口实现</a></li>
-          <li><a href="#s1-7">1.7 从机接口框架解读</a></li>
+          <li><a href="#s1-4">1.4 传输类型（HTRANS）</a></li>
+          <li><a href="#s1-5">1.5 突发类型（HBURST）</a></li>
+          <li><a href="#s1-6">1.6 字节通道与小端映射</a></li>
+          <li><a href="#s1-7">1.7 本项目接口实现</a></li>
+          <li><a href="#s1-8">1.8 从机接口框架解读</a></li>
         </ol>
       </li>
       <li><a href="#s2">2 · 项目实现与验证点</a>
@@ -555,7 +556,7 @@
       </table>
     </div>
 
-    <h3 id="s1-4">1.4 传输类型与突发</h3>
+    <h3 id="s1-4">1.4 传输类型（HTRANS）</h3>
     <p><code>HTRANS</code> 只有 4 种取值，但含义容易混淆：</p>
     <div class="table-wrap">
       <table>
@@ -573,12 +574,78 @@
       这比 <code>HTRANS == 2'b11</code> 更不容易漏掉单次传输。
     </p>
     <p>
-      <code>HBURST</code> 描述地址如何递增：<code>SINGLE</code>、<code>INCR4/8/16</code> 是递增突发，
-      <code>WRAP4/8/16</code> 是回卷突发。对从机而言，<strong>突发只是主机连续发多个地址相位</strong>，
-      从机逐拍响应即可，不需要解析 HBURST。本项目 RTL 保留该端口但未使用，正是这个原因。
+      <code>HTRANS</code> 只说明“这一拍是什么”，而“连续几拍、地址怎么走”由
+      <code>HBURST</code> 描述，详见下一节。
     </p>
 
-    <h3 id="s1-5">1.5 字节通道与小端映射</h3>
+    <h3 id="s1-5">1.5 突发类型（HBURST）</h3>
+    <p>
+      <code>HBURST</code> 只回答一个问题：<strong>地址怎么推进</strong>。
+      它<strong>不改变</strong>每拍的 <code>HSIZE</code>，也不改变数据相位规则——
+      改变的只是“连续几拍、地址加到哪里、到头后是否回卷”。
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>编码</th><th>名称</th><th>拍数</th><th>地址行为</th><th>典型用途</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">3'b000</td><td>SINGLE</td><td>1</td><td>不递增，只传一拍</td><td>单次寄存器 / SRAM 访问</td></tr>
+          <tr><td class="mono">3'b001</td><td>INCR</td><td>未定</td><td>每拍加 <code>1&lt;&lt;HSIZE</code>，由主机随时结束</td><td>长度不确定的连续搬运</td></tr>
+          <tr><td class="mono">3'b010</td><td>WRAP4</td><td>4</td><td>递增，到 4 拍边界回卷到段首</td><td>Cache line 填充、FIFO 回卷</td></tr>
+          <tr><td class="mono">3'b011</td><td>INCR4</td><td>4</td><td>每拍加 <code>1&lt;&lt;HSIZE</code></td><td>固定 4 拍突发</td></tr>
+          <tr><td class="mono">3'b100</td><td>WRAP8</td><td>8</td><td>递增，到 8 拍边界回卷</td><td>较长 Cache line</td></tr>
+          <tr><td class="mono">3'b101</td><td>INCR8</td><td>8</td><td>每拍加 <code>1&lt;&lt;HSIZE</code></td><td>固定 8 拍突发</td></tr>
+          <tr><td class="mono">3'b110</td><td>WRAP16</td><td>16</td><td>递增，到 16 拍边界回卷</td><td>大块连续取数</td></tr>
+          <tr><td class="mono">3'b111</td><td>INCR16</td><td>16</td><td>每拍加 <code>1&lt;&lt;HSIZE</code></td><td>固定 16 拍突发</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>递增 vs 回卷：地址到底怎么算</h4>
+    <p>
+      <strong>INCR / INCR4/8/16</strong>：每拍地址加上本拍传输的字节数——
+      word 加 4、half 加 2、byte 加 1。<strong>WRAP</strong>：先按同样规则递增，
+      到达“突发总字节数”的边界后回卷到该段的首地址。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>突发</th><th>起始地址</th><th>第 1~4 拍地址</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>INCR4 + WORD</td><td class="mono">0x100</td><td class="mono">0x100 → 0x104 → 0x108 → 0x10C</td><td>顺序递增，不回头</td></tr>
+          <tr><td>WRAP4 + WORD</td><td class="mono">0x108</td><td class="mono">0x108 → 0x10C → 0x100 → 0x104</td><td>到 16 字节边界后回到 0x100</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">
+      <span class="k">关键区别</span>
+      <strong>固定长度突发不能提前结束</strong>：INCR4 必须发满 4 拍；而 <code>INCR</code>（不定长）
+      由主机在最后一拍之后用 <code>IDLE</code> 或新的 <code>NONSEQ</code> 收尾。
+      另外，任何突发都<strong>不得跨越 1 KB 地址边界</strong>（见 3.1 第 08 条）。
+    </div>
+
+    <h4>从机要不要解析 HBURST</h4>
+    <p>
+      不需要。对从机而言，<strong>突发只是主机连续发多个地址相位</strong>，从机逐拍响应即可，
+      地址由主机自己算好。本项目 RTL 保留 <code>HBURST</code> 端口但未使用，正是这个原因。
+      但 <strong>TB 侧必须解析</strong>：driver 要按突发类型推进地址，monitor 和参考模型要按同样的规则组包，
+      否则 scoreboard 会从第二拍开始就比对错位。
+    </p>
+
+    <h4>本项目的覆盖情况</h4>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>突发类型</th><th>是否验证</th><th>对应场景</th></tr></thead>
+        <tbody>
+          <tr><td>SINGLE</td><td><strong>已覆盖</strong></td><td>T1 单字、T2 半字、T3 字节</td></tr>
+          <tr><td>INCR4</td><td><strong>已覆盖</strong></td><td>T4 写读</td></tr>
+          <tr><td>INCR8</td><td><strong>已覆盖</strong></td><td>T5 写读</td></tr>
+          <tr><td>INCR16 / INCR（不定长）</td><td>未覆盖</td><td>可扩展</td></tr>
+          <tr><td>WRAP4 / WRAP8 / WRAP16</td><td>未覆盖</td><td>RTL 天然支持逐拍响应，补激励即可</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 id="s1-6">1.6 字节通道与小端映射</h3>
     <p>
       AHB 数据总线固定 32 位，<code>HSIZE</code> 决定<strong>哪几个字节通道有效</strong>。
       AHB 规定小端：字节地址最低位选择数据总线上的字节通道。
@@ -604,7 +671,7 @@
       两个方向的通道位置必须对称。
     </div>
 
-    <h3 id="s1-6">1.6 本项目接口实现</h3>
+    <h3 id="s1-7">1.7 本项目接口实现</h3>
     <p>接口文件 <code>env/ahb_sram_interface.sv</code> 做了三件协议相关的事：</p>
     <div class="card-grid">
       <div class="card">
@@ -644,7 +711,7 @@ always @(posedge HCLK or negedge HRESETn)
       后面所有验证点、所有易错点，几乎都能回溯到这两行语义。
     </p>
 
-    <h3 id="s1-7">1.7 从机接口为什么是这个框架</h3>
+    <h3 id="s1-8">1.8 从机接口为什么是这个框架</h3>
     <p>
       AMBA 2.0 规范的 Figure 3-23 把 AHB 从机画成
       “Select / Address and control / Data / Transfer response / Reset·Clock + 可选 Split-capable 子块”。
