@@ -1,0 +1,29 @@
+alias	BURST
+  SINGLE		0		ID_YELLOW2
+  INCR		1		NULL
+  WRAP4		2		NULL
+  INCR4		3		NULL
+  WRAP8		4		NULL
+  INCR8		5		NULL
+  WRAP16		6		NULL
+  INCR16		7		NULL
+endalias
+
+alias	HSIZE
+  1B		0		NULL
+  2B		1		NULL
+  4B		2		NULL
+  8B		3		NULL
+  16B		4		NULL
+  32B		5		NULL
+  64B		6		NULL
+  128B		7		NULL
+endalias
+
+alias	trans
+  IDLE		0		ID_GRAY6
+  "BUSY	"		1		ID_RED7
+  NONSEQ		2		ID_GREEN2
+  SEQ		3		ID_BLUE4
+endalias
+
