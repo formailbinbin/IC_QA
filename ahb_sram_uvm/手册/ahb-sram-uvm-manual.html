@@ -385,7 +385,7 @@
       </li>
       <li><a href="#s4">4 · 扩展与其他</a>
         <ol>
-          <li><a href="#s4-1">4.1 等待态与 ERROR 响应</a></li>
+          <li><a href="#s4-1">4.1 等待态与 ERROR 响应（已实现）</a></li>
           <li><a href="#s4-2">4.2 多从机互连</a></li>
           <li><a href="#s4-3">4.3 协议硬约束</a></li>
           <li><a href="#s4-4">4.4 AHB-Lite 与 AXI 对比</a></li>
@@ -519,7 +519,7 @@
         <!-- HREADYOUT -->
         <text class="wf-label" x="108" y="355">HREADYOUT</text>
         <path class="wf-line" d="M120,368 H900 V350 H120 Z" fill="none"/>
-        <text class="wf-mono" x="640" y="344" text-anchor="middle">恒为 1（零等待）</text>
+        <text class="wf-mono" x="640" y="344" text-anchor="middle">零等待示意（本项目读操作会多 1 拍）</text>
 
         <!-- phase brackets -->
         <text class="wf-phase" x="180" y="392">地址相位·写A</text>
@@ -556,9 +556,9 @@
           <tr><td class="mono">HBURST</td><td>in</td><td>3</td><td>SINGLE / INCR4 / INCR8 / INCR16 / WRAPx</td><td>从机不解析，仅保留端口；逐拍响应天然支持 INCR</td></tr>
           <tr><td class="mono">HWDATA</td><td>in</td><td>32</td><td>写数据，在<strong>数据相位</strong>有效</td><td>按 <code>size_q</code> + <code>addr_q[1:0]</code> 选通道写入 mem</td></tr>
           <tr><td class="mono">HREADY</td><td>in</td><td>1</td><td>全局 ready；为 1 表示上一拍传输可结束</td><td>单从机，直接 <code>wire HREADY = HREADYOUT</code></td></tr>
-          <tr><td class="mono">HREADYOUT</td><td>out</td><td>1</td><td>从机 ready 响应；0 表示插入等待</td><td>恒 <code>1'b1</code>，零等待</td></tr>
-          <tr><td class="mono">HRESP</td><td>out</td><td>2</td><td>响应：00 OKAY / 01 ERROR / 10 RETRY / 11 SPLIT</td><td>恒 <code>2'b00</code></td></tr>
-          <tr><td class="mono">HRDATA</td><td>out</td><td>32</td><td>读数据，在<strong>数据相位</strong>有效</td><td><code>valid_q</code> 门控的 <code>rd_mux</code>，未命中输出 0</td></tr>
+          <tr><td class="mono">HREADYOUT</td><td>out</td><td>1</td><td>从机 ready 响应；0 表示插入等待</td><td>读操作拉低 1 拍（<code>REG_READ=1</code>）；写与空闲恒 1</td></tr>
+          <tr><td class="mono">HRESP</td><td>out</td><td>2</td><td>响应：00 OKAY / 01 ERROR / 10 RETRY / 11 SPLIT</td><td>合法传输 OKAY；非法传输两周期 <code>2'b01</code> ERROR</td></tr>
+          <tr><td class="mono">HRDATA</td><td>out</td><td>32</td><td>读数据，在<strong>数据相位</strong>有效</td><td><code>state==S_DATA</code> 门控的 <code>rd_mux</code>，非读周期输出 0</td></tr>
         </tbody>
       </table>
     </div>
@@ -671,7 +671,7 @@
     <p>
       读方向要做<strong>反向搬运</strong>：从存储字中取出被选中的字节，再放回 <code>HRDATA</code> 的对应通道，
       保证“读回的数据在总线上所处的位置”与“地址选择的位置”一致。RTL 中的 <code>rd_mux</code> 就是做这件事，
-      而接口里的 <code>a_align</code> 断言守的是地址对齐这一侧。
+      而 RTL 里的 <code>misaligned</code> 检测守的是地址对齐这一侧——不合法时直接回 ERROR，而不是静默读错数据。
     </p>
     <div class="tip">
       <span class="k">一句话记忆</span>
@@ -680,7 +680,7 @@
     </div>
 
     <h3 id="s1-7">1.7 本项目接口实现</h3>
-    <p>接口文件 <code>env/ahb_sram_interface.sv</code> 做了三件协议相关的事：</p>
+    <p>接口文件 <code>env/ahb_sram_interface.sv</code> 做了四件协议相关的事：</p>
     <div class="card-grid">
       <div class="card">
         <h4><span class="idx">01</span>参数化信号</h4>
@@ -691,8 +691,8 @@
         <p><code>drv_cb</code>：沿后 1 ns 输出（模拟真实主机偏斜）；<code>mon_cb</code>：<code>#1step</code> 沿前采样稳定值。</p>
       </div>
       <div class="card">
-        <h4><span class="idx">03</span>三条协议断言</h4>
-        <p><code>p_ready</code> 守 HREADYOUT 恒 1；<code>p_resp</code> 守 HRESP=OKAY；<code>p_align</code> 守地址按 HSIZE 对齐。</p>
+        <h4><span class="idx">03</span>四条协议断言</h4>
+        <p><code>p_resp</code> 守响应编码合法；<code>p_err</code>/<code>p_okay</code> 分别守非法与合法传输的响应；<code>p_hold</code> 守等待期主机保持稳定。</p>
       </div>
       <div class="card">
         <h4><span class="idx">04</span>复位前确定值</h4>
@@ -703,20 +703,26 @@
     <pre class="code"><code>// 地址相位判定：片选 &amp; 全局 ready &amp; 传输有效
 wire addr_phase = HSEL &amp; HREADY &amp; HTRANS[1];
 
-// 数据相位使用寄存后的控制信息
-always @(posedge HCLK or negedge HRESETn)
-  if (!HRESETn) valid_q &lt;= 1'b0;
-  else begin
-    valid_q &lt;= addr_phase;
+// 五状态机：ready 状态接收地址，S_WAIT/S_ERR0 拉低 HREADYOUT
+case (state)
+  S_IDLE, S_DATA, S_ERR1:
     if (addr_phase) begin
       addr_q  &lt;= HADDR;
-      size_q  &lt;= HSIZE[1:0];
+      size_q  &lt;= HSIZE;
       write_q &lt;= HWRITE;
-    end
-  end</code></pre>
+      if (err_hit)              state &lt;= S_ERR0;   // 两周期 ERROR
+      else if (!HWRITE &amp;&amp; REG_READ) state &lt;= S_WAIT; // 读插 1 拍等待
+      else                      state &lt;= S_DATA;
+    end else state &lt;= S_IDLE;
+  S_WAIT: begin
+    rd_word_q &lt;= mem[addr_q[AW-1:2]];   // 同步读打拍
+    state &lt;= S_DATA;
+  end
+  default: state &lt;= S_ERR1;
+endcase</code></pre>
     <p>
-      这段代码是整份手册的“心脏”：<strong>地址相位打拍 → 下一拍变成数据相位</strong>。
-      后面所有验证点、所有易错点，几乎都能回溯到这两行语义。
+      这段代码是整份手册的“心脏”：<strong>地址相位在 ready 状态被接收，数据相位按状态机推进</strong>。
+      等待、错误、读写差异全部收敛到这张状态表里；后面所有验证点、所有易错点，几乎都能回溯到它。
     </p>
 
     <h3 id="s1-8">1.8 从机接口为什么是这个框架</h3>
@@ -832,7 +838,7 @@ always @(posedge HCLK or negedge HRESETn)
           <tr><td>地址/控制五根</td><td>全有</td><td>基础契约</td></tr>
           <tr><td class="mono">HWDATA / HRDATA</td><td>全有</td><td>基础契约</td></tr>
           <tr><td class="mono">HREADY（图中为从机输出）</td><td class="mono">HREADY 输入 + HREADYOUT 输出</td><td>这是 <strong>AHB-Lite 的改法</strong>：全协议中从机直接驱动 HREADY 给 mux；Lite 把“自己 ready”与“全局 ready”拆成两根</td></tr>
-          <tr><td class="mono">HRESP[1:0]</td><td>有，恒 OKAY</td><td>基础契约，但不用 ERROR</td></tr>
+          <tr><td class="mono">HRESP[1:0]</td><td>有，OKAY + 两周期 ERROR</td><td>非法传输（超宽 / 未对齐 / 越界）返回 ERROR</td></tr>
           <tr><td class="mono">HMASTER / HMASTLOCK / HSPLITx</td><td><strong>全部删除</strong></td><td>单主机 + 不支持 SPLIT，这三根没有意义</td></tr>
         </tbody>
       </table>
@@ -859,7 +865,8 @@ always @(posedge HCLK or negedge HRESETn)
 
     <p class="lead">
       本工程是一个<strong>可独立编译、可回归</strong>的 AHB SRAM UVM 验证平台：
-      RTL 是零等待从机，TB 用 UVM 1.2 搭建，验证覆盖读写、三种传输宽度、两种突发长度与随机场景。
+      RTL 支持读等待拍、两周期 ERROR 响应与写零等待，TB 用 UVM 1.2 搭建，
+      验证覆盖读写、三种传输宽度、六种突发类型、随机场景与错误注入。
     </p>
 
     <h3 id="s2-1">2.1 目录结构</h3>
@@ -885,17 +892,17 @@ always @(posedge HCLK or negedge HRESETn)
     <h3 id="s2-2">2.2 RTL 实现要点</h3>
     <p>RTL 只有 ~120 行，但把 AHB 从机的核心语义都实现了：</p>
     <ul>
-      <li><strong>参数化</strong>：<code>AW=12</code>（4 KB）、<code>DW=32</code>、<code>DEPTH=1024</code> 字。</li>
-      <li><strong>地址相位寄存</strong>：<code>addr_q / size_q / write_q / valid_q</code> 四件套，实现一级流水。</li>
-      <li><strong>写通路</strong>：<code>byte_sel</code> 由 <code>size_q</code> 与 <code>addr_q[1:0]</code> 译码，逐字节写 mem。</li>
-      <li><strong>读通路</strong>：组合读存储阵列，<code>rd_mux</code> 按 size/addr 把数据搬到正确通道。</li>
-      <li><strong>零等待响应</strong>：<code>HREADYOUT=1</code>、<code>HRESP=OKAY</code>，每个数据相位都当拍完成。</li>
-      <li><strong>读数据门控</strong>：<code>valid_q</code> 为 0 时输出 0，避免无效周期出现脏数据。</li>
+      <li><strong>参数化</strong>：<code>AW=12</code>（4 KB）、<code>DW=32</code>、<code>DEPTH=1024</code> 字、<code>REG_READ=1</code>。</li>
+      <li><strong>五状态机</strong>：<code>S_IDLE / S_DATA / S_WAIT / S_ERR0 / S_ERR1</code>，统一管理数据相位、等待与错误响应。</li>
+      <li><strong>写通路</strong>：<code>byte_sel</code> 由 <code>size_q</code> 与 <code>addr_q[1:0]</code> 译码，逐字节写 mem；写操作零等待。</li>
+      <li><strong>读通路</strong>：<code>REG_READ=1</code> 时 <code>S_WAIT</code> 末拍捕获整字到 <code>rd_word_q</code>，下一拍经 <code>rd_mux</code> 输出；<code>REG_READ=0</code> 回到组合读。</li>
+      <li><strong>等待态</strong>：读操作固定插 1 个等待拍（<code>HREADYOUT=0</code>），模拟同步 SRAM 的 1 拍输出延迟。</li>
+      <li><strong>ERROR 响应</strong>：超宽 <code>HSIZE</code>、地址未按 <code>HSIZE</code> 对齐、地址越界，均给出两周期 ERROR（第一拍 <code>HREADYOUT=0</code>，第二拍 <code>HREADYOUT=1</code>），且不写存储。</li>
     </ul>
     <div class="note">
       <span class="k">能力边界</span>
-      当前 RTL <strong>不实现</strong>：等待状态、ERROR 响应、WRAP 回卷、低功耗接口、多从机译码。
-      这些不是缺陷，而是“最小可用从机”的刻意取舍；第 4 章会说明如何扩展。
+      当前 RTL <strong>不实现</strong>：可配置等待拍数（仅固定 1 拍）、真实 SRAM 宏例化、ECC、低功耗接口、多从机译码。
+      这些属于产品化方向，第 4 章会说明如何继续扩展。
     </div>
 
     <h3 id="s2-3">2.3 UVM 环境拓扑</h3>
@@ -937,7 +944,7 @@ flowchart TB
         <thead><tr><th>文件</th><th>基类</th><th>职责</th></tr></thead>
         <tbody>
           <tr><td class="mono">ahb_sram_env_def.sv</td><td>—</td><td>文件保护宏、全局参数、HTRANS/HBURST/HSIZE 枚举常量</td></tr>
-          <tr><td class="mono">ahb_sram_interface.sv</td><td>interface</td><td>总线信号、drv/mon 时钟块、三条 SVA</td></tr>
+          <tr><td class="mono">ahb_sram_interface.sv</td><td>interface</td><td>总线信号、drv/mon 时钟块、四条 SVA</td></tr>
           <tr><td class="mono">ahb_sram_item.sv</td><td>uvm_sequence_item</td><td>事务：write/addr/size/beats/wdata[]/rdata[]</td></tr>
           <tr><td class="mono">ahb_sram_driver.sv</td><td>uvm_driver#(item)</td><td>把事务翻译成地址相位 + 数据相位信号</td></tr>
           <tr><td class="mono">ahb_sram_monitor.sv</td><td>uvm_monitor</td><td>逐拍采样，锁存地址相位，下一拍补齐数据后发包</td></tr>
@@ -967,6 +974,10 @@ flowchart TB
           <tr><td class="mono">T9</td><td>WRAP4 写读</td><td>起始 0x108，回卷至 0x100</td><td>回卷地址生成与数据落位</td></tr>
           <tr><td class="mono">T10</td><td>WRAP8 写读</td><td>起始 0x218，回卷至 0x200</td><td>8 拍回卷边界</td></tr>
           <tr><td class="mono">T11</td><td>WRAP16 写读</td><td>起始 0x418，回卷至 0x400</td><td>16 拍回卷，逼近 1 KB 约束</td></tr>
+          <tr><td class="mono">E1</td><td>超宽传输</td><td><code>HSIZE=3'b011</code>（8 字节）</td><td>超过总线宽度 → 两周期 ERROR</td></tr>
+          <tr><td class="mono">E2</td><td>非对齐字写</td><td>WORD，地址 0x402</td><td>对齐检查 → ERROR，且不得写入存储</td></tr>
+          <tr><td class="mono">E3</td><td>非对齐半字读</td><td>HALF，地址 0x405</td><td>读方向同样报错</td></tr>
+          <tr><td class="mono">E4</td><td>错误后恢复</td><td>正常写读 0x500</td><td>ERROR 之后状态机能回到正常通路</td></tr>
         </tbody>
       </table>
     </div>
@@ -977,7 +988,8 @@ flowchart TB
       这样场景代码只表达“做什么”，不关心“怎么打拍”。
     </p>
     <p>
-      T7~T11 属于 <code>ahb_sram_burst_test</code>，与 T1~T6 的 <code>ahb_sram_test</code> 分开运行；
+      T7~T11 属于 <code>ahb_sram_burst_test</code>，E1~E4 属于 <code>ahb_sram_err_test</code>，
+      与 T1~T6 的 <code>ahb_sram_test</code> 分开运行；
       driver 内用统一公式生成地址：<code>base + ((addr - base + i*inc) % total)</code>，
       INCR 时 <code>base = addr</code>，WRAP 时 <code>base</code> 对齐到 <code>beats×size</code> 边界。
     </p>
@@ -996,8 +1008,8 @@ case (size)
   default: mask = 4'b1111;                          // word
 endcase</code></pre>
     <p>
-      两个测试分别累计 <strong>444 次</strong>（T1~T6）与 <strong>100 次</strong>（T7~T11）checks，
-      均为 <strong>0 errors</strong>，可作为回归时的基准参考。
+      三个测试分别累计 <strong>444 次</strong>（T1~T6）、<strong>100 次</strong>（T7~T11）与 <strong>2 次</strong>（E4 恢复校验）checks，
+      均为 <strong>0 errors</strong>；错误用例另有 <strong>err_resp=3</strong>，即 E1~E3 各收到一次 ERROR 响应。
     </p>
 
     <h4>Coverage：功能覆盖点</h4>
@@ -1010,8 +1022,10 @@ endcase</code></pre>
 
     <h4>断言：协议守卫</h4>
     <p>
-      <code>p_ready</code>（始终 ready）、<code>p_resp</code>（只回 OKAY）、<code>p_align</code>（地址按 size 对齐）
-      在仿真过程中逐拍检查，任何一条失败都会直接打印 <code>[SVA]</code> 错误，比事后比对更早暴露问题。
+      interface 内置四条断言：<code>p_resp</code>（响应编码只能是 OKAY / ERROR）、
+      <code>p_err</code>（非法传输下一拍必须回 ERROR）、<code>p_okay</code>（合法传输必须回 OKAY）、
+      <code>p_hold</code>（<code>HREADY=0</code> 期间主机必须保持地址与控制信号）。
+      任何一条失败都会直接打印 <code>[SVA]</code> 错误，比事后比对更早暴露问题。
     </p>
 
     <h3 id="s2-7">2.7 运行方式与结果</h3>
@@ -1021,11 +1035,12 @@ cd ahb_sram_uvm/sim
 
 make run tc=ahb_sram_test                     # T1~T6 基础回归
 make run tc=ahb_sram_burst_test               # T7~T11 突发补充
+make run tc=ahb_sram_err_test                 # E1~E4 错误注入与恢复
 make run tc=ahb_sram_test seed=12345          # 指定随机种子
 make run tc=ahb_sram_test wave=on             # 打开 FSDB 波形</code></pre>
     <div class="kv">
       <dt>编译</dt><dd>VCS 2020.12sp2，Top = <code>harness</code>，KDB elaboration 0 error / 0 warning</dd>
-      <dt>仿真</dt><dd>T1~T6：<code>[RM] TEST PASS checks=444 errors=0</code>；T7~T11：<code>checks=100 errors=0</code></dd>
+      <dt>仿真</dt><dd>T1~T6：<code>TEST PASS checks=444 errors=0</code>；T7~T11：<code>checks=100 errors=0</code>；E1~E4：<code>checks=2 errors=0 err_resp=3</code></dd>
       <dt>UVM</dt><dd><code>UVM_ERROR : 0</code>，<code>UVM_FATAL : 0</code></dd>
       <dt>判定</dt><dd>项目流程输出 <code>Simulation PASSED</code>，make 退出码 0</dd>
       <dt>产物</dt><dd>日志 <code>sim/base/log/&lt;tc&gt;_&lt;seed&gt;.log</code>，波形 <code>sim/base/wave/*.fsdb</code></dd>
@@ -1074,7 +1089,7 @@ make run tc=ahb_sram_test wave=on             # 打开 FSDB 波形</code></pre>
       <h3><span class="no">04</span>HSIZE 与地址不对齐</h3>
       <p><span class="lb sym">现象</span>半字传输落在奇地址、word 传输落在非 4 字节边界，读写结果错乱。</p>
       <p><span class="lb why">根因</span>AHB 要求 <code>addr % transfer_size == 0</code>，非法对齐属于协议违例，从机行为未定义。</p>
-      <p><span class="lb fix">正确做法</span>激励生成端保证对齐；TB 用 SVA <code>p_align</code> 主动拦截：byte 任意、half 要求 <code>addr[0]=0</code>、word 要求 <code>addr[1:0]=00</code>。</p>
+      <p><span class="lb fix">正确做法</span>正常激励按对齐规则生成；负向用例专门发非对齐地址，此时 RTL 应回 ERROR。接口的 <code>p_err</code> 断言会检查“非法传输下一拍必是 ERROR”，<code>ahb_sram_err_test</code> 覆盖这一路径。</p>
     </div>
 
     <div class="pitfall">
@@ -1141,6 +1156,20 @@ make run tc=ahb_sram_test wave=on             # 打开 FSDB 波形</code></pre>
       <p><span class="lb why">根因</span>项目流程用 <code>grep -w PASS</code> 判定，<code>-w</code> 要求独立单词；<code>PASSED</code> 是一个完整单词，匹配不到 <code>PASS</code>。</p>
       <p><span class="lb fix">正确做法</span>日志里打印独立的 <code>TEST PASS</code>（本项目就是这么做的），而不是 <code>TEST PASSED</code>。</p>
     </div>
+
+    <div class="pitfall">
+      <h3><span class="no">14</span>以为 ERROR 只持续一拍</h3>
+      <p><span class="lb sym">现象</span>从机报了 ERROR，主机却仍然继续发后续拍，或仿真器报协议违例。</p>
+      <p><span class="lb why">根因</span>AHB 的 ERROR 响应必须占<strong>两个周期</strong>：第一拍 <code>HRESP=ERROR, HREADY=0</code>，第二拍 <code>HRESP=ERROR, HREADY=1</code>。只拉一拍，主机无法区分“错误”和“还没准备好”。</p>
+      <p><span class="lb fix">正确做法</span>用 <code>S_ERR0 → S_ERR1</code> 两个状态实现，且错误周期内不得进入写通路；本项目由 <code>state</code> 直接门控写使能。</p>
+    </div>
+
+    <div class="pitfall">
+      <h3><span class="no">15</span>TB 仍按零等待写死</h3>
+      <p><span class="lb sym">现象</span>RTL 一加等待态，scoreboard 立刻大量报错，但 RTL 行为其实是正确的。</p>
+      <p><span class="lb why">根因</span>driver 默认“地址后一拍必有数据”，monitor 默认“下一拍就能组包”。从机把 <code>HREADYOUT</code> 拉低后，数据相位被延长，TB 的固定节拍全部错位。</p>
+      <p><span class="lb fix">正确做法</span>driver 在 <code>HREADY=0</code> 时保持地址/控制/写数据不变并继续等；monitor 按 <code>HREADY=1</code> 完成组包；时钟块挡在沿后驱动、沿前采样。</p>
+    </div>
   </section>
 
   <!-- ================= CHAPTER 4 ================= -->
@@ -1148,26 +1177,29 @@ make run tc=ahb_sram_test wave=on             # 打开 FSDB 波形</code></pre>
     <h2><span class="num">Chapter 04</span>扩展与其他</h2>
 
     <p class="lead">
-      本项目的从机是“零等待最小实现”。真实 SoC 里还需要等待状态、错误响应、多从机译码。
-      这一章说明如何在不推翻现有结构的前提下扩展，以及一些可迁移的方法论。
+      本项目已从“零等待最小实现”升级为带等待态与 ERROR 响应的版本。
+      这一章说明这部分实现细节、仍可继续扩展的方向，以及一些可迁移的方法论。
     </p>
 
-    <h3 id="s4-1">4.1 等待状态与 ERROR 响应</h3>
-    <p>
-      AHB 通过 <code>HREADYOUT</code> 插入等待：从机把 <code>HREADYOUT</code> 拉低，主机就在数据相位停住，
-      地址相位也一起停住（因为全局 <code>HREADY</code> 为 0）。实现思路：
-    </p>
+    <h3 id="s4-1">4.1 等待状态与 ERROR 响应（已实现）</h3>
+    <p>RTL 用一个五状态机统一管理数据相位、等待与错误响应：</p>
+    <pre class="code"><code>S_IDLE ──地址相位──┬─ 写 / 零等待读 ─────────────> S_DATA ──> S_IDLE
+                   ├─ REG_READ=1 的读 ─> S_WAIT ─> S_DATA ──> S_IDLE
+                   └─ 非法传输 ────────> S_ERR0 ─> S_ERR1 ──> S_IDLE</code></pre>
     <ul>
-      <li><strong>单拍等待</strong>：<code>HREADYOUT</code> 在检测到访问后拉低一拍，再拉高完成。</li>
-      <li><strong>ERROR 响应</strong>：AHB 要求 ERROR 持续<strong>两个周期</strong>——第一拍 <code>HRESP=ERROR, HREADYOUT=0</code>，
-          第二拍 <code>HRESP=ERROR, HREADYOUT=1</code>，之后回到 OKAY。少一拍会违反协议。</li>
-      <li><strong>触发条件</strong>：地址越界、非法 HSIZE、写只读区域等。建议用一个小状态机
-          <code>IDLE → WAIT → ERROR1 → ERROR2 → IDLE</code>。</li>
+      <li><strong>等待态</strong>：<code>S_WAIT</code> 中 <code>HREADYOUT=0</code>，主机保持地址/控制；
+          该拍末捕获存储整字，下一拍 <code>S_DATA</code> 输出，等效于 1 拍读延迟的同步 SRAM。</li>
+      <li><strong>ERROR 两周期</strong>：<code>S_ERR0</code>（<code>HRESP=ERROR, HREADYOUT=0</code>）
+          → <code>S_ERR1</code>（<code>HRESP=ERROR, HREADYOUT=1</code>），之后回到 OKAY。</li>
+      <li><strong>触发条件</strong>：<code>HSIZE</code> 超过 32-bit、地址未按 <code>HSIZE</code> 对齐、地址越界。
+          错误传输不会进入 <code>S_DATA</code>，因此不会写坏存储。</li>
+      <li><strong>可配置</strong>：<code>REG_READ=0</code> 回到组合读 + 零等待，便于面积/时序对比。</li>
     </ul>
     <div class="warn">
-      <span class="k">扩展时的坑</span>
-      加了等待态之后，<code>addr_phase</code> 里必须继续用<strong>全局 HREADY</strong>，
-      否则等待期间会把同一笔地址重复寄存，导致重复读写。
+      <span class="k">实现时的坑</span>
+      <code>addr_phase</code> 必须继续用<strong>全局 HREADY</strong> 判定，否则等待期间会把同一笔地址重复寄存；
+      TB 侧 driver 要在 <code>HREADY=0</code> 时保持地址/控制/写数据，monitor 要按 <code>HREADY</code> 完成组包，
+      否则第一拍就读错数。
     </div>
 
     <h3 id="s4-2">4.2 多主机 / 多从机互连</h3>
@@ -1338,7 +1370,7 @@ make run tc=ahb_sram_test wave=on             # 打开 FSDB 波形</code></pre>
       <li><strong>闭合覆盖率</strong>：先跑随机，看 <code>cx_size_write</code> 哪些 bin 没打到，再有针对性地补定向场景。</li>
       <li><strong>回归</strong>：把用例写进 <code>cfg/regress_tc_list</code>，配合不同 seed 批量跑，统计通过率。</li>
       <li><strong>断言 + 覆盖率双保险</strong>：断言抓“协议违例”，覆盖率抓“场景遗漏”，二者互补。</li>
-      <li><strong>错误注入</strong>：后续可加非法对齐、越界地址的负向用例，验证 ERROR 通路（需先扩展 RTL）。</li>
+      <li><strong>错误注入</strong>：已由 <code>ahb_sram_err_test</code> 覆盖（超宽、非对齐字写、非对齐半字读 + 恢复）；后续可补越界地址与 ERROR 后突发撤销场景。</li>
     </ul>
 
     <h3 id="s4-6">4.6 参考资料</h3>
