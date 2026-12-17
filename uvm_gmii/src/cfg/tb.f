@@ -1,0 +1,2 @@
+-f ../cfg/env.f
+-f ../cfg/dut.f
