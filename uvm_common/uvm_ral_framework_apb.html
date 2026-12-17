@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UVM RAL 通用原理框架（以 APB 为例）</title>
+<style>
+  :root{
+    --fw:#1f6feb; --fw-bg:#e8f1ff;
+    --bw:#1a8f4c; --bw-bg:#e6f6ec;
+    --ral:#6f42c1; --ral-bg:#f1ebfb;
+    --bus:#b35900; --bus-bg:#fff3e0;
+    --env:#8250df;
+    --ink:#1f2328; --mute:#59636e; --line:#d0d7de;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 20px 64px;background:#f6f8fa;color:var(--ink);
+       font:14px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1260px;margin:0 auto}
+  h1{font-size:23px;margin:0 0 6px}
+  .sub{color:var(--mute);margin-bottom:24px}
+  h2{font-size:18px;margin:36px 0 12px;padding-left:10px;border-left:4px solid var(--fw)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 14px;font-size:13px;color:var(--mute)}
+  .legend i.sw{display:inline-block;width:24px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+  svg{width:100%;height:auto;display:block}
+  svg text{font-family:inherit}
+  .t{font-size:14px;font-weight:700}
+  .s{font-size:11.5px;fill:#4a5057}
+  .lbl{font-size:11.5px;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+  .num{font-size:11px;font-weight:700;fill:#fff;text-anchor:middle}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:#f0f3f6;font-weight:600}
+  code,pre{font-family:Consolas,"Cadence Mono",monospace}
+  code{background:#eff1f3;padding:1px 5px;border-radius:4px;font-size:12.5px}
+  pre{background:#0d1117;color:#e6edf3;border-radius:8px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.65;margin:0}
+  .c{color:#8b949e}
+  .k{color:#ff7b72}
+  .g{color:#7ee787}
+  .tag{display:inline-block;padding:0 8px;border-radius:10px;font-size:12px;color:#fff}
+  .tag.f{background:var(--fw)} .tag.b{background:var(--bw)} .tag.r{background:var(--ral)} .tag.u{background:var(--bus)}
+  ul{margin:6px 0 0;padding-left:20px} li{margin:3px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+
+  /* ---- 合入旧文档所需样式 ---- */
+  .box-t{font-size:14px;font-weight:700}
+  .box-s{font-size:12px;fill:#444}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  td.n{width:40px;text-align:center;font-weight:700;color:#fff}
+  td.f{background:var(--fw)} td.b{background:var(--bw)} td.r{background:#6e7781}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend .sw{display:inline-block;width:26px;height:0;border-top:3px solid}
+  .sw.d{border-top-style:dashed}
+  pre .s{color:#a5d6ff;font-size:inherit;fill:none}
+  h3{font-size:15.5px;margin:24px 0 10px;padding-left:8px;border-left:3px solid var(--ral)}
+  h2,h3{scroll-margin-top:16px}
+  /* ---- 导航窗口 ---- */
+  #nav{position:fixed;top:0;left:0;bottom:0;width:236px;background:#fff;border-right:1px solid var(--line);
+       padding:18px 12px 20px;overflow-y:auto;z-index:50;transition:transform .2s}
+  #nav .nt{font-size:13px;font-weight:700;color:var(--mute);margin:0 8px 10px;letter-spacing:.5px}
+  #nav a{display:block;padding:5px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13px;line-height:1.45;border-left:3px solid transparent}
+  #nav a:hover{background:#f0f3f6}
+  #nav a.sub2{padding-left:24px;font-size:12.5px;color:var(--mute)}
+  #nav a.on{background:var(--fw-bg);border-left-color:var(--fw);color:#0b4fc0;font-weight:600}
+  #nav a.sub2.on{font-weight:600}
+  #navbtn{position:fixed;top:12px;left:12px;z-index:60;width:34px;height:34px;border-radius:8px;border:1px solid var(--line);
+          background:#fff;font-size:18px;cursor:pointer;display:none}
+  #prog{position:fixed;top:0;left:0;height:3px;width:0;background:var(--fw);z-index:70}
+  body{padding-left:256px}
+  @media(max-width:1100px){
+    body{padding-left:20px}
+    #nav{transform:translateX(-100%)}
+    #nav.open{transform:none;box-shadow:4px 0 16px rgba(0,0,0,.15)}
+    #navbtn{display:block}
+    .wrap>h1{margin-left:40px}
+  }
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<button id="navbtn" title="目录" aria-label="目录">&#9776;</button>
+<nav id="nav" aria-label="目录">
+  <div class="nt">目录</div>
+</nav>
+<div class="wrap">
+  <h1>UVM 寄存器模型通用原理框架（以 APB 为例）</h1>
+  <div class="sub">① 类清单　② 连接关系　③ 数据流（时序）　④ adapter 共用原因　⑤ 工程实例　⑥ write/read 调用关系　⑦ 自动/显式预测　⑧ 要点速记　⑨ block / map / reg / field 层次关系</div>
+
+  <h2 id="s1">① 内部类清单：谁是谁</h2>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:var(--ral)"></i>UVM 库自带的寄存器抽象层（RAL）</span>
+      <span><i class="sw" style="border-color:var(--fw)"></i>需要用户实现的桥接层</span>
+      <span><i class="sw" style="border-color:var(--bus)"></i>总线 agent（用户实现的 VIP）</span>
+    </div>
+
+<svg viewBox="0 0 1240 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UVM RAL 类清单">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+
+  <!-- 层次：uvm_reg_block -->
+  <rect x="30" y="20" width="300" height="112" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="180" y="42" text-anchor="middle" fill="#4c2889">uvm_reg_block</text>
+  <text class="s" x="180" y="62" text-anchor="middle">寄存器模型的容器（regmodel）</text>
+  <text class="s" x="180" y="80" text-anchor="middle">持有一个或多个 uvm_reg_map</text>
+  <text class="s" x="180" y="98" text-anchor="middle">build() 里 create_map / add_reg</text>
+  <text class="s" x="180" y="116" text-anchor="middle">configure() 里 set_auto_predict</text>
+
+  <rect x="30" y="150" width="300" height="112" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="180" y="172" text-anchor="middle" fill="#4c2889">uvm_reg</text>
+  <text class="s" x="180" y="192" text-anchor="middle">一个寄存器，由若干 uvm_reg_field 组成</text>
+  <text class="s" x="180" y="210" text-anchor="middle">保存 desired 值 / mirrored 值</text>
+  <text class="s" x="180" y="228" text-anchor="middle">write() / read() / mirror() / update()</text>
+  <text class="s" x="180" y="246" text-anchor="middle">predict() 由 predictor 调用更新 mirrored</text>
+
+  <rect x="30" y="280" width="300" height="112" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="180" y="302" text-anchor="middle" fill="#4c2889">uvm_reg_field</text>
+  <text class="s" x="180" y="322" text-anchor="middle">寄存器中的位段（bit slice）</text>
+  <text class="s" x="180" y="340" text-anchor="middle">access 属性：RW / RO / W1C / RC …</text>
+  <text class="s" x="180" y="358" text-anchor="middle">volatile / reset 值 / 位宽</text>
+  <text class="s" x="180" y="376" text-anchor="middle">决定 predict 时如何推算新镜像值</text>
+
+  <rect x="30" y="410" width="300" height="130" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="180" y="432" text-anchor="middle" fill="#4c2889">uvm_reg_map</text>
+  <text class="s" x="180" y="452" text-anchor="middle">寄存器 ↔ 地址偏移 的映射表</text>
+  <text class="s" x="180" y="470" text-anchor="middle">持有 sequencer 句柄 + adapter 句柄</text>
+  <text class="s" x="180" y="488" text-anchor="middle">set_sequencer(seqr, adapter)</text>
+  <text class="s" x="180" y="506" text-anchor="middle">get_reg_by_offset(addr) 供 predictor 用</text>
+  <text class="s" x="180" y="524" text-anchor="middle">set_auto_predict(0/1) 选择镜像更新方式</text>
+
+  <rect x="30" y="556" width="300" height="56" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="180" y="578" text-anchor="middle" fill="#4c2889">uvm_reg_bus_op</text>
+  <text class="s" x="180" y="598" text-anchor="middle">无形结构体：kind / addr / data / status</text>
+
+  <!-- 桥接层 -->
+  <rect x="420" y="20" width="330" height="112" rx="9" fill="#e8f1ff" stroke="#1f6feb" stroke-width="1.8"/>
+  <text class="t" x="585" y="42" text-anchor="middle" fill="#0b4fc0">uvm_reg_adapter</text>
+  <text class="s" x="585" y="62" text-anchor="middle">RAL 与总线之间的翻译器（用户实现）</text>
+  <text class="s" x="585" y="80" text-anchor="middle">reg2bus(rw) → bus item　（发出去）</text>
+  <text class="s" x="585" y="98" text-anchor="middle">bus2reg(item, rw)　　　（收回来）</text>
+  <text class="s" x="585" y="116" text-anchor="middle">provides_responses / supports_byte_enable</text>
+
+  <rect x="420" y="150" width="330" height="112" rx="9" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="585" y="172" text-anchor="middle" fill="#106a37">uvm_reg_predictor #(BUSTYPE)</text>
+  <text class="s" x="585" y="192" text-anchor="middle">被动监听：ubus_in 收 monitor 事务</text>
+  <text class="s" x="585" y="210" text-anchor="middle">用 adapter.bus2reg 翻译</text>
+  <text class="s" x="585" y="228" text-anchor="middle">用 map 查寄存器 → reg.predict()</text>
+  <text class="s" x="585" y="246" text-anchor="middle">不发起任何总线访问</text>
+
+  <rect x="420" y="280" width="330" height="130" rx="9" fill="#fff" stroke="#57606a" stroke-width="1.8"/>
+  <text class="t" x="585" y="302" text-anchor="middle">测试序列（uvm_sequence）</text>
+  <text class="s" x="585" y="322" text-anchor="middle">业务用法：reg.write/read/mirror</text>
+  <text class="s" x="585" y="340" text-anchor="middle">或直接 start_item 发总线 item</text>
+  <text class="s" x="585" y="358" text-anchor="middle">前门访问 = 走总线；后门 = 直接访问 HDL 路径</text>
+  <text class="s" x="585" y="376" text-anchor="middle">UVM_BACKDOOR 不经 adapter/sequencer</text>
+  <text class="s" x="585" y="394" text-anchor="middle">→ 后门访问不会被 predictor 看到</text>
+
+  <rect x="420" y="428" width="330" height="112" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text class="t" x="585" y="450" text-anchor="middle" fill="#4c2889">uvm_reg_item / uvm_reg_sequence</text>
+  <text class="s" x="585" y="470" text-anchor="middle">RAL 内部的中转 item</text>
+  <text class="s" x="585" y="488" text-anchor="middle">map.do_read / do_write 的载体</text>
+  <text class="s" x="585" y="506" text-anchor="middle">uvm_reg_sequence 提供 pre-defined 序列</text>
+  <text class="s" x="585" y="524" text-anchor="middle">（hw_reset / bit_bash / mem_walk）</text>
+
+  <!-- 总线 agent -->
+  <rect x="830" y="20" width="380" height="240" rx="9" fill="#fffaf2" stroke="#b35900" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <text class="t" x="1020" y="44" text-anchor="middle" fill="#b35900">APB agent（uvm_agent 派生）</text>
+
+  <rect x="856" y="62" width="330" height="52" rx="7" fill="#fff3e0" stroke="#b35900" stroke-width="1.5"/>
+  <text class="t" x="1021" y="84" text-anchor="middle">sequencer</text>
+  <text class="s" x="1021" y="102" text-anchor="middle">map.set_sequencer 绑定的就是它</text>
+
+  <rect x="856" y="126" width="330" height="52" rx="7" fill="#fff3e0" stroke="#b35900" stroke-width="1.5"/>
+  <text class="t" x="1021" y="148" text-anchor="middle">driver</text>
+  <text class="s" x="1021" y="166" text-anchor="middle">get_next_item → 驱动时序 → item_done</text>
+
+  <rect x="856" y="190" width="330" height="52" rx="7" fill="#fff3e0" stroke="#b35900" stroke-width="1.5"/>
+  <text class="t" x="1021" y="212" text-anchor="middle">monitor</text>
+  <text class="s" x="1021" y="230" text-anchor="middle">analysis_port 采集总线事务</text>
+
+  <rect x="830" y="278" width="380" height="86" rx="9" fill="#fffaf2" stroke="#b35900" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <text class="t" x="1020" y="300" text-anchor="middle" fill="#b35900">总线 item（uvm_sequence_item 派生）</text>
+  <text class="s" x="1020" y="320" text-anchor="middle">承载 paddr / pwdata / pwrite / prdata / pslverr</text>
+  <text class="s" x="1020" y="338" text-anchor="middle">adapter 的 BUSTYPE 必须是它</text>
+  <text class="s" x="1020" y="356" text-anchor="middle">predictor #(BUSTYPE) 泛型参数也必须是它</text>
+
+  <rect x="830" y="380" width="380" height="60" rx="9" fill="#eef0f2" stroke="#57606a" stroke-width="1.8"/>
+  <text class="t" x="1020" y="404" text-anchor="middle">APB interface（vif）</text>
+  <text class="s" x="1020" y="424" text-anchor="middle">driver/monitor 的 HDL 侧探针</text>
+
+  <rect x="830" y="456" width="380" height="60" rx="9" fill="#eef0f2" stroke="#57606a" stroke-width="1.8"/>
+  <text class="t" x="1020" y="480" text-anchor="middle">DUT（被测寄存器文件）</text>
+  <text class="s" x="1020" y="500" text-anchor="middle">psel/penable/paddr/pwrite/pwdata → prdata/pslverr</text>
+
+  <text class="lbl" x="180" y="646" fill="#6f42c1" text-anchor="middle" font-weight="700">RAL 抽象层（UVM 库自带）</text>
+  <text class="lbl" x="585" y="646" fill="#1f6feb" text-anchor="middle" font-weight="700">桥接层（用户实现）</text>
+  <text class="lbl" x="1020" y="646" fill="#b35900" text-anchor="middle" font-weight="700">总线层（VIP 实现）</text>
+</svg>
+  </div>
+
+  <h2 id="s2">② 连接关系：谁绑定谁、谁调用谁</h2>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#1f6feb"></i>主动路径（写/读请求发出）</span>
+      <span><i class="sw" style="border-color:#1a8f4c"></i>被动路径（事务采样、镜像更新）</span>
+      <span><i class="sw" style="border-color:#6e7781"></i>持有 / 绑定关系</span>
+    </div>
+
+<svg viewBox="0 0 1240 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UVM RAL 连接关系">
+  <defs>
+    <marker id="mf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+    <marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+
+  <!-- 顶层容器 -->
+  <rect x="30" y="20" width="1180" height="160" rx="12" fill="#faf7ff" stroke="#6f42c1" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="46" y="42" font-size="13" font-weight="700" fill="#6f42c1">uvm_reg_block（regmodel）</text>
+
+  <rect x="60" y="58" width="270" height="86" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.6"/>
+  <text class="t" x="195" y="80" text-anchor="middle" fill="#4c2889">uvm_reg / uvm_reg_field</text>
+  <text class="s" x="195" y="100" text-anchor="middle">desired / mirrored</text>
+  <text class="s" x="195" y="116" text-anchor="middle">write() read() mirror()</text>
+  <text class="s" x="195" y="132" text-anchor="middle">predict()</text>
+
+  <rect x="385" y="58" width="330" height="86" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.6"/>
+  <text class="t" x="550" y="80" text-anchor="middle" fill="#4c2889">uvm_reg_map  default_map</text>
+  <text class="s" x="550" y="100" text-anchor="middle">寄存器 ↔ 地址偏移</text>
+  <text class="s" x="550" y="116" text-anchor="middle">持有 sequencer 句柄 + adapter 句柄</text>
+  <text class="s" x="550" y="132" text-anchor="middle">get_reg_by_offset()</text>
+
+  <!-- 桥接层 -->
+  <rect x="385" y="215" width="330" height="92" rx="8" fill="#e8f1ff" stroke="#1f6feb" stroke-width="2"/>
+  <text class="t" x="550" y="238" text-anchor="middle" fill="#0b4fc0">uvm_reg_adapter（用户实现）</text>
+  <text class="s" x="550" y="258" text-anchor="middle">reg2bus()  : rw → bus item</text>
+  <text class="s" x="550" y="276" text-anchor="middle">bus2reg()  : bus item → rw</text>
+  <text class="s" x="550" y="294" text-anchor="middle">provides_responses = 0</text>
+
+  <rect x="385" y="345" width="330" height="92" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="2"/>
+  <text class="t" x="550" y="368" text-anchor="middle" fill="#106a37">uvm_reg_predictor #(BUSTYPE)</text>
+  <text class="s" x="550" y="388" text-anchor="middle">.map     = default_map</text>
+  <text class="s" x="550" y="406" text-anchor="middle">.adapter = 同一个 reg_adapter</text>
+  <text class="s" x="550" y="424" text-anchor="middle">.bus_in  ← monitor.ap</text>
+
+  <!-- 右侧总线代理 -->
+  <rect x="810" y="215" width="390" height="400" rx="12" fill="#fffaf2" stroke="#b35900" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="826" y="238" font-size="13" font-weight="700" fill="#b35900">APB agent（uvm_agent 派生）</text>
+
+  <rect x="838" y="252" width="330" height="56" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.6"/>
+  <text class="t" x="1003" y="274" text-anchor="middle">sequencer</text>
+  <text class="s" x="1003" y="292" text-anchor="middle">set_sequencer 绑定</text>
+
+  <rect x="838" y="330" width="330" height="56" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.6"/>
+  <text class="t" x="1003" y="352" text-anchor="middle">driver</text>
+  <text class="s" x="1003" y="370" text-anchor="middle">驱动 APB 时序</text>
+
+  <rect x="838" y="408" width="330" height="56" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.6"/>
+  <text class="t" x="1003" y="430" text-anchor="middle">monitor</text>
+  <text class="s" x="1003" y="448" text-anchor="middle">analysis_port ← 采样事务</text>
+
+  <rect x="838" y="486" width="330" height="46" rx="8" fill="#ffe0b2" stroke="#b35900" stroke-width="1.6"/>
+  <text class="t" x="1003" y="514" text-anchor="middle">APB interface / 总线</text>
+
+  <rect x="838" y="548" width="330" height="50" rx="8" fill="#eef0f2" stroke="#57606a" stroke-width="1.8"/>
+  <text class="t" x="1003" y="578" text-anchor="middle">DUT（GMII MAC CSR）</text>
+
+  <!-- 主动路径 -->
+  <g stroke="#1f6feb" stroke-width="2.4" fill="none" marker-end="url(#mf)">
+    <path d="M330 101 H385"/>
+    <path d="M550 144 V215"/>
+    <path d="M715 260 H780 V280 H838"/>
+    <path d="M1003 308 V330"/>
+    <path d="M1003 386 V408"/>
+  </g>
+  <path d="M1003 464 V486" stroke="#6e7781" stroke-width="2" fill="none" marker-end="url(#mg)"/>
+  <path d="M1003 532 V548" stroke="#6e7781" stroke-width="2" fill="none" marker-end="url(#mg)"/>
+
+  <!-- 被动路径 -->
+  <g stroke="#1a8f4c" stroke-width="2.4" fill="none" marker-end="url(#mb)">
+    <path d="M838 436 H770 V391 H715"/>
+    <path d="M550 345 V307"/>
+    <path d="M385 391 H372 V130 H330" stroke-dasharray="6 4"/>
+  </g>
+
+  <!-- 绑定关系（灰虚线） -->
+  <g stroke="#6e7781" stroke-width="1.8" fill="none" stroke-dasharray="6 4" marker-end="url(#mg)">
+    <path d="M550 144 V215"/>
+  </g>
+
+  <!-- 标注 -->
+  <g class="lbl">
+    <text x="357" y="76" fill="#1f6feb" text-anchor="middle">读/写</text>
+    <text x="357" y="92" fill="#1f6feb" text-anchor="middle">bus_op</text>
+    <text x="562" y="180" fill="#1f6feb">reg2bus()</text>
+    <text x="722" y="238" fill="#1f6feb">start/finish_item</text>
+    <text x="722" y="252" fill="#1f6feb">gmii_apb_item</text>
+    <text x="1019" y="322" fill="#1f6feb">get_next_item</text>
+
+    <text x="1019" y="480" fill="#6e7781">驱动/采样</text>
+
+    <text x="776" y="428" fill="#1a8f4c">analysis → bus_in</text>
+    <text x="562" y="328" fill="#1a8f4c">bus2reg()</text>
+    <text x="366" y="158" fill="#1a8f4c" text-anchor="end">predict()</text>
+    <text x="366" y="174" fill="#1a8f4c" text-anchor="end">更新 mirrored</text>
+  </g>
+
+  <!-- 共用实例提示 -->
+  <rect x="30" y="196" width="320" height="140" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+  <text class="t" x="190" y="218" text-anchor="middle">关键：共用同一个实例</text>
+  <text class="s" x="190" y="240" text-anchor="middle">reg_adapter 同时被</text>
+  <text class="s" x="190" y="256" text-anchor="middle">default_map 和 predictor 引用</text>
+  <text class="s" x="190" y="276" text-anchor="middle">default_map 同时被</text>
+  <text class="s" x="190" y="292" text-anchor="middle">reg 和 predictor 引用</text>
+  <text class="s" x="190" y="316" text-anchor="middle">→ 两条路径翻译才对称</text>
+</svg>
+
+    <table style="margin-top:14px">
+      <tr><th style="width:200px">连接</th><th>建立方式</th><th>作用</th></tr>
+      <tr><td>reg → map</td><td><code>reg.add_map(map)</code> 登记</td><td>reg 知道自己要经哪个 map 访问</td></tr>
+      <tr><td>map → sequencer</td><td><code>map.set_sequencer(seqr, adapter)</code></td><td>map 发事务用的 sequencer</td></tr>
+      <tr><td>map → adapter</td><td>同上（第二个参数）</td><td>map 用 adapter 做 reg2bus</td></tr>
+      <tr><td>predictor → map</td><td><code>predictor.map = map</code></td><td>predictor 按地址反查寄存器</td></tr>
+      <tr><td>predictor → adapter</td><td><code>predictor.adapter = adapter</code></td><td>predictor 用 bus2reg 翻译</td></tr>
+      <tr><td>monitor → predictor</td><td><code>monitor.ap.connect(predictor.bus_in)</code></td><td>把采样事务送进 predictor</td></tr>
+    </table>
+  </div>
+
+  <h3 id="s2b">2.1 自动预测分支：连接关系（set_auto_predict(1)）</h3>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#1f6feb"></i>主动路径（写/读请求发出）</span>
+      <span><i class="sw" style="border-color:#1a8f4c"></i>自动预测：事务结束后 map 自己调 predict()</span>
+      <span><i class="sw" style="border-color:#6e7781"></i>持有 / 绑定关系</span>
+      <span><i class="sw d" style="border-color:#8c959f"></i>不再创建 / 不再连接</span>
+    </div>
+
+<svg viewBox="0 0 1240 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UVM RAL 连接关系（自动预测分支）">
+  <defs>
+    <marker id="nf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="nb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+    <marker id="ng" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+
+  <!-- 顶层容器 -->
+  <rect x="30" y="20" width="1180" height="160" rx="12" fill="#faf7ff" stroke="#6f42c1" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="46" y="42" font-size="13" font-weight="700" fill="#6f42c1">uvm_reg_block（regmodel）　set_auto_predict(1)</text>
+
+  <rect x="60" y="58" width="270" height="86" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.6"/>
+  <text class="t" x="195" y="80" text-anchor="middle" fill="#4c2889">uvm_reg / uvm_reg_field</text>
+  <text class="s" x="195" y="100" text-anchor="middle">desired / mirrored</text>
+  <text class="s" x="195" y="116" text-anchor="middle">write() read() mirror()</text>
+  <text class="s" x="195" y="132" text-anchor="middle">predict()</text>
+
+  <rect x="385" y="58" width="330" height="86" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.6"/>
+  <text class="t" x="550" y="80" text-anchor="middle" fill="#4c2889">uvm_reg_map  default_map</text>
+  <text class="s" x="550" y="100" text-anchor="middle">寄存器 ↔ 地址偏移</text>
+  <text class="s" x="550" y="116" text-anchor="middle">持有 sequencer 句柄 + adapter 句柄</text>
+  <text class="s" x="550" y="132" text-anchor="middle">set_auto_predict(1)：自己调 predict()</text>
+
+
+  <!-- 桥接层 -->
+  <rect x="385" y="215" width="330" height="92" rx="8" fill="#e8f1ff" stroke="#1f6feb" stroke-width="2"/>
+  <text class="t" x="550" y="238" text-anchor="middle" fill="#0b4fc0">uvm_reg_adapter（用户实现）</text>
+  <text class="s" x="550" y="258" text-anchor="middle">reg2bus()  : rw → bus item</text>
+  <text class="s" x="550" y="276" text-anchor="middle">bus2reg()  : bus item → rw</text>
+  <text class="s" x="550" y="294" text-anchor="middle">provides_responses = 0</text>
+
+  <!-- predictor 位置：不创建 -->
+  <rect x="385" y="345" width="330" height="92" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <text class="t" x="550" y="368" text-anchor="middle" fill="#57606a">uvm_reg_predictor（不创建）</text>
+  <text class="s" x="550" y="390" text-anchor="middle">不需要实例，也不需要设 .map / .adapter</text>
+  <text class="s" x="550" y="408" text-anchor="middle">monitor.ap 不连接（没有 bus_in）</text>
+  <text class="s" x="550" y="426" text-anchor="middle">镜像值改由 map → reg.predict() 更新</text>
+
+  <!-- 右侧总线代理 -->
+  <rect x="810" y="215" width="390" height="400" rx="12" fill="#fffaf2" stroke="#b35900" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="826" y="238" font-size="13" font-weight="700" fill="#b35900">APB agent（uvm_agent 派生）</text>
+
+  <rect x="838" y="252" width="330" height="56" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.6"/>
+  <text class="t" x="1003" y="274" text-anchor="middle">sequencer</text>
+  <text class="s" x="1003" y="292" text-anchor="middle">set_sequencer 绑定</text>
+
+  <rect x="838" y="330" width="330" height="56" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.6"/>
+  <text class="t" x="1003" y="352" text-anchor="middle">driver</text>
+  <text class="s" x="1003" y="370" text-anchor="middle">驱动 APB 时序</text>
+
+  <rect x="838" y="408" width="330" height="56" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <text class="t" x="1003" y="430" text-anchor="middle" fill="#57606a">monitor</text>
+  <text class="s" x="1003" y="448" text-anchor="middle">analysis_port 悬空，不参与镜像更新</text>
+
+  <rect x="838" y="486" width="330" height="46" rx="8" fill="#ffe0b2" stroke="#b35900" stroke-width="1.6"/>
+  <text class="t" x="1003" y="514" text-anchor="middle">APB interface / 总线</text>
+
+  <rect x="838" y="548" width="330" height="50" rx="8" fill="#eef0f2" stroke="#57606a" stroke-width="1.8"/>
+  <text class="t" x="1003" y="578" text-anchor="middle">DUT（GMII MAC CSR）</text>
+
+  <!-- 主动路径 -->
+  <g stroke="#1f6feb" stroke-width="2.4" fill="none" marker-end="url(#nf)">
+    <path d="M330 101 H385"/>
+    <path d="M550 144 V215"/>
+    <path d="M715 260 H780 V280 H838"/>
+    <path d="M1003 308 V330"/>
+    <path d="M1003 386 V408"/>
+  </g>
+  <path d="M1003 464 V486" stroke="#6e7781" stroke-width="2" fill="none" marker-end="url(#ng)"/>
+  <path d="M1003 532 V548" stroke="#6e7781" stroke-width="2" fill="none" marker-end="url(#ng)"/>
+
+  <!-- 自动预测分支：map 自己调 reg.predict() -->
+  <path d="M385 132 H330" stroke="#1a8f4c" stroke-width="2.4" fill="none" marker-end="url(#nb)"/>
+
+  <!-- 标注 -->
+  <g class="lbl">
+    <text x="357" y="76" fill="#1f6feb" text-anchor="middle">读/写</text>
+    <text x="357" y="92" fill="#1f6feb" text-anchor="middle">bus_op</text>
+    <text x="357" y="124" fill="#1a8f4c" text-anchor="middle">predict()</text>
+    <text x="562" y="180" fill="#1f6feb">reg2bus()</text>
+    <text x="722" y="238" fill="#1f6feb">start/finish_item</text>
+    <text x="722" y="252" fill="#1f6feb">gmii_apb_item</text>
+    <text x="1019" y="322" fill="#1f6feb">get_next_item</text>
+
+    <text x="1019" y="480" fill="#6e7781">驱动/采样</text>
+  </g>
+
+  <!-- 说明 -->
+  <rect x="385" y="458" width="330" height="92" rx="8" fill="#f2faf5" stroke="#1a8f4c" stroke-width="1.4"/>
+  <text class="t" x="400" y="480" fill="#106a37">自动预测的“连线”只有这一条</text>
+  <text class="s" x="400" y="500">map 在主动路径里已经持有 reg 与 adapter，</text>
+  <text class="s" x="400" y="516">bus2reg 回填后顺势调 reg.predict() 即可，</text>
+  <text class="s" x="400" y="532">不需要 predictor 再按地址反查寄存器。</text>
+</svg>
+
+    <table style="margin-top:14px">
+      <tr><th style="width:200px">连接</th><th style="width:230px">显式预测（默认 auto_predict=0）</th><th>自动预测（set_auto_predict(1)）</th></tr>
+      <tr><td>monitor → predictor</td><td><code>monitor.ap.connect(predictor.bus_in)</code></td><td>不建立；monitor.ap 悬空</td></tr>
+      <tr><td>predictor → map / adapter</td><td><code>predictor.map = map</code>、<code>.adapter = adapter</code></td><td>无 predictor 实例，无需设置</td></tr>
+      <tr><td>镜像值更新（镜像 ← 总线）</td><td>predictor 调 <code>bus2reg</code> → <code>get_reg_by_offset</code> → <code>reg.predict</code></td><td>map 事务结束时自己调 <code>reg.predict</code></td></tr>
+    </table>
+    <ul>
+      <li>map ↔ sequencer / adapter、reg → map、APB agent 内部这些连线在两种模式下完全相同；自动预测只是省掉了 predictor 这一侧（monitor、predictor、它们到 map/adapter 的引用）。</li>
+      <li>两种模式互斥：<code>set_auto_predict(1)</code> 时如果还接了 predictor，同一个事务会被更新 mirrored 两次。</li>
+    </ul>
+  </div>
+
+  <h2 id="s3">③ 单独数据流：一次写访问 + 一次被动预测（时序图）</h2>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#1f6feb"></i>阶段 A：主动访问（调用 / 发出）</span>
+      <span><i class="sw" style="border-color:#1a8f4c"></i>阶段 B：被动预测</span>
+      <span><i class="sw" style="border-color:#6e7781;border-top-style:dashed"></i>返回 / 回传</span>
+    </div>
+
+<svg viewBox="0 0 1300 790" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UVM RAL 数据流时序图">
+  <defs>
+    <marker id="sf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="sb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+    <marker id="sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+
+  <!-- 阶段底色 -->
+  <rect x="10" y="92" width="1280" height="414" rx="8" fill="#f3f8ff"/>
+  <rect x="10" y="518" width="1280" height="256" rx="8" fill="#f2faf5"/>
+  <text x="22" y="110" font-size="13" font-weight="700" fill="#0b4fc0">阶段 A：主动访问（前门写）</text>
+  <text x="22" y="536" font-size="13" font-weight="700" fill="#106a37">阶段 B：被动预测（更新 mirrored）</text>
+
+  <!-- 生命线头 -->
+  <g font-size="12.5" font-weight="700" text-anchor="middle">
+    <rect x="20"   y="16" width="120" height="44" rx="7" fill="#fff" stroke="#57606a"/><text x="80"   y="35">测试序列</text><text x="80" y="51" font-weight="400" font-size="11">uvm_sequence</text>
+    <rect x="160"  y="16" width="120" height="44" rx="7" fill="#f1ebfb" stroke="#6f42c1"/><text x="220"  y="35">uvm_reg</text><text x="220" y="51" font-weight="400" font-size="11">regmodel.REG</text>
+    <rect x="300"  y="16" width="120" height="44" rx="7" fill="#f1ebfb" stroke="#6f42c1"/><text x="360"  y="35">uvm_reg_map</text><text x="360" y="51" font-weight="400" font-size="11">default_map</text>
+    <rect x="440"  y="16" width="120" height="44" rx="7" fill="#e8f1ff" stroke="#1f6feb"/><text x="500"  y="35">adapter</text><text x="500" y="51" font-weight="400" font-size="11">uvm_reg_adapter</text>
+    <rect x="580"  y="16" width="120" height="44" rx="7" fill="#fff3e0" stroke="#b35900"/><text x="640"  y="35">sequencer</text><text x="640" y="51" font-weight="400" font-size="11">APB agent</text>
+    <rect x="720"  y="16" width="120" height="44" rx="7" fill="#fff3e0" stroke="#b35900"/><text x="780"  y="35">driver</text><text x="780" y="51" font-weight="400" font-size="11">APB agent</text>
+    <rect x="860"  y="16" width="120" height="44" rx="7" fill="#eef0f2" stroke="#57606a"/><text x="920"  y="35">APB 总线 / DUT</text><text x="920" y="51" font-weight="400" font-size="11">interface</text>
+    <rect x="1000" y="16" width="120" height="44" rx="7" fill="#fff3e0" stroke="#b35900"/><text x="1060" y="35">monitor</text><text x="1060" y="51" font-weight="400" font-size="11">APB agent</text>
+    <rect x="1140" y="16" width="120" height="44" rx="7" fill="#e6f6ec" stroke="#1a8f4c"/><text x="1200" y="35">predictor</text><text x="1200" y="51" font-weight="400" font-size="11">uvm_reg_predictor</text>
+  </g>
+  <g stroke="#b6bdc5" stroke-width="1.2" stroke-dasharray="4 4">
+    <path d="M80 60 V774"/><path d="M220 60 V774"/><path d="M360 60 V774"/><path d="M500 60 V774"/><path d="M640 60 V774"/>
+    <path d="M780 60 V774"/><path d="M920 60 V774"/><path d="M1060 60 V774"/><path d="M1200 60 V774"/>
+  </g>
+
+  <!-- 阶段 A -->
+  <g stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#sf)">
+    <path d="M80 140 H220"/>
+    <path d="M220 175 H360"/>
+    <path d="M360 210 H500"/>
+    <path d="M360 270 H640"/>
+    <path d="M640 305 H780"/>
+    <path d="M780 340 H920"/>
+    <path d="M360 430 H500"/>
+  </g>
+  <g stroke="#6e7781" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#sg)">
+    <path d="M500 238 H360"/>
+    <path d="M920 368 H780"/>
+    <path d="M780 396 H640"/>
+    <path d="M360 460 H220"/>
+    <path d="M220 486 H80"/>
+  </g>
+
+  <!-- 阶段 B -->
+  <g stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#sb)">
+    <path d="M1060 575 H920" />
+    <path d="M1060 612 H1200"/>
+    <path d="M1200 650 H500"/>
+    <path d="M1200 688 H360"/>
+    <path d="M1200 726 H220"/>
+  </g>
+
+  <!-- 序号 -->
+  <g class="num">
+    <circle cx="94"  cy="140" r="10" fill="#1f6feb"/><text x="94"  y="144">1</text>
+    <circle cx="234" cy="175" r="10" fill="#1f6feb"/><text x="234" y="179">2</text>
+    <circle cx="374" cy="210" r="10" fill="#1f6feb"/><text x="374" y="214">3</text>
+    <circle cx="486" cy="238" r="10" fill="#6e7781"/><text x="486" y="242">4</text>
+    <circle cx="374" cy="270" r="10" fill="#1f6feb"/><text x="374" y="274">5</text>
+    <circle cx="654" cy="305" r="10" fill="#1f6feb"/><text x="654" y="309">6</text>
+    <circle cx="794" cy="340" r="10" fill="#1f6feb"/><text x="794" y="344">7</text>
+    <circle cx="906" cy="368" r="10" fill="#6e7781"/><text x="906" y="372">8</text>
+    <circle cx="766" cy="396" r="10" fill="#6e7781"/><text x="766" y="400">9</text>
+    <circle cx="374" cy="430" r="10" fill="#1f6feb"/><text x="374" y="434">10</text>
+    <circle cx="346" cy="460" r="10" fill="#6e7781"/><text x="346" y="464">11</text>
+    <circle cx="206" cy="486" r="10" fill="#6e7781"/><text x="206" y="490">12</text>
+
+    <circle cx="1046" cy="575" r="10" fill="#1a8f4c"/><text x="1046" y="579">13</text>
+    <circle cx="1074" cy="612" r="10" fill="#1a8f4c"/><text x="1074" y="616">14</text>
+    <circle cx="1186" cy="650" r="10" fill="#1a8f4c"/><text x="1186" y="654">15</text>
+    <circle cx="1186" cy="688" r="10" fill="#1a8f4c"/><text x="1186" y="692">16</text>
+    <circle cx="1186" cy="726" r="10" fill="#1a8f4c"/><text x="1186" y="730">17</text>
+  </g>
+
+  <!-- 箭头文字 -->
+  <g class="lbl" text-anchor="middle">
+    <text x="150"  y="132" fill="#1f6feb">reg.write(status, value)</text>
+    <text x="290"  y="167" fill="#1f6feb">do_write → uvm_reg_bus_op</text>
+    <text x="430"  y="202" fill="#1f6feb">reg2bus(rw)</text>
+    <text x="430"  y="230" fill="#6e7781">返回 bus item</text>
+    <text x="500"  y="262" fill="#1f6feb">start_item / finish_item(item)</text>
+    <text x="710"  y="297" fill="#1f6feb">get_next_item(tr)</text>
+    <text x="850"  y="332" fill="#1f6feb">setup / access 相位</text>
+    <text x="850"  y="360" fill="#6e7781">pready / prdata / pslverr</text>
+    <text x="710"  y="388" fill="#6e7781">item_done()</text>
+    <text x="430"  y="422" fill="#1f6feb">bus2reg(item, rw)</text>
+    <text x="290"  y="452" fill="#6e7781">rw.status / rw.data</text>
+    <text x="150"  y="478" fill="#6e7781">返回 status</text>
+
+    <text x="1004" y="567" fill="#1a8f4c" text-anchor="end">采样 psel&amp;penable&amp;pready</text>
+    <text x="1140" y="596" fill="#1a8f4c">ap.write(tr)  仅 slverr=0</text>
+    <text x="850"  y="642" fill="#1a8f4c">bus_in → bus2reg(item, rw)</text>
+    <text x="780"  y="680" fill="#1a8f4c">get_reg_by_offset(rw.addr)</text>
+    <text x="710"  y="718" fill="#1a8f4c">reg.predict(rw.data, kind)</text>
+  </g>
+
+  <!-- 备注框 -->
+  <rect x="860" y="410" width="400" height="88" rx="7" fill="#fff" stroke="#8c959f"/>
+  <g font-size="11.5" fill="#4a5057">
+    <text x="872" y="430">provides_responses = 0：driver 把读数据直接写回</text>
+    <text x="872" y="447">同一个 item，不调用 put_response；步骤 10 的 item</text>
+    <text x="872" y="464">就是步骤 3 创建的那个。</text>
+    <text x="872" y="487">set_auto_predict(0)：步骤 12 不更新 mirrored。</text>
+  </g>
+  <rect x="20" y="744" width="420" height="30" rx="6" fill="#fff" stroke="#8c959f"/>
+  <text x="32" y="764" font-size="11.5" fill="#4a5057">按字段 access 属性（RW/RO/W1C…）推算新 mirrored 值</text>
+</svg>
+
+    <table style="margin-top:14px">
+      <tr><th style="width:60px">步骤</th><th style="width:230px">谁 → 谁</th><th>数据 / 动作</th></tr>
+      <tr><td>1–2</td><td>序列 → reg → map</td><td>reg 生成 <code>uvm_reg_bus_op</code>：kind、addr、data</td></tr>
+      <tr><td>3–4</td><td>map ↔ adapter</td><td><code>reg2bus</code>：bus_op 转成 APB item（addr / data / write）</td></tr>
+      <tr><td>5–6</td><td>map → sequencer → driver</td><td>map 在绑定的 sequencer 上发 item，driver 取出</td></tr>
+      <tr><td>7–9</td><td>driver ↔ 总线 / DUT</td><td>驱动 setup / access 相位，读回 pready / prdata / pslverr 写入 item，<code>item_done</code></td></tr>
+      <tr><td>10–12</td><td>map ↔ adapter → reg → 序列</td><td><code>bus2reg</code> 还原 status / data，返回给调用者</td></tr>
+      <tr><td>13–14</td><td>monitor → predictor</td><td>采样完整 APB 事务，过滤 <code>slverr</code> 后广播</td></tr>
+      <tr><td>15–17</td><td>predictor → adapter / map / reg</td><td><code>bus2reg</code> 翻译，按地址查寄存器，<code>predict</code> 更新 mirrored</td></tr>
+    </table>
+  </div>
+
+  <h3 id="s3b">3.1 自动预测版：同一次写访问（set_auto_predict(1)）</h3>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#1f6feb"></i>阶段 A：主动访问（与上图完全相同）</span>
+      <span><i class="sw" style="border-color:#1a8f4c"></i>阶段 B：map 自己调 predict()</span>
+      <span><i class="sw" style="border-color:#6e7781;border-top-style:dashed"></i>返回 / 回传</span>
+    </div>
+
+<svg viewBox="0 0 1000 680" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="自动预测下的 UVM RAL 数据流时序图">
+  <defs>
+    <marker id="uf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="ub" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+    <marker id="ug" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+
+  <rect x="10" y="92" width="980" height="394" rx="8" fill="#f3f8ff"/>
+  <rect x="10" y="498" width="980" height="170" rx="8" fill="#f2faf5"/>
+  <text x="22" y="110" font-size="13" font-weight="700" fill="#0b4fc0">阶段 A：主动访问（前门写）</text>
+  <text x="22" y="516" font-size="13" font-weight="700" fill="#106a37">阶段 B：自动预测（无 monitor / predictor）</text>
+
+  <g font-size="12.5" font-weight="700" text-anchor="middle">
+    <rect x="20"  y="16" width="120" height="44" rx="7" fill="#fff" stroke="#57606a"/><text x="80"  y="35">测试序列</text><text x="80" y="51" font-weight="400" font-size="11">uvm_sequence</text>
+    <rect x="160" y="16" width="120" height="44" rx="7" fill="#f1ebfb" stroke="#6f42c1"/><text x="220" y="35">uvm_reg</text><text x="220" y="51" font-weight="400" font-size="11">regmodel.REG</text>
+    <rect x="300" y="16" width="120" height="44" rx="7" fill="#f1ebfb" stroke="#6f42c1"/><text x="360" y="35">uvm_reg_map</text><text x="360" y="51" font-weight="400" font-size="11">default_map</text>
+    <rect x="440" y="16" width="120" height="44" rx="7" fill="#e8f1ff" stroke="#1f6feb"/><text x="500" y="35">adapter</text><text x="500" y="51" font-weight="400" font-size="11">uvm_reg_adapter</text>
+    <rect x="580" y="16" width="120" height="44" rx="7" fill="#fff3e0" stroke="#b35900"/><text x="640" y="35">sequencer</text><text x="640" y="51" font-weight="400" font-size="11">APB agent</text>
+    <rect x="720" y="16" width="120" height="44" rx="7" fill="#fff3e0" stroke="#b35900"/><text x="780" y="35">driver</text><text x="780" y="51" font-weight="400" font-size="11">APB agent</text>
+    <rect x="860" y="16" width="120" height="44" rx="7" fill="#eef0f2" stroke="#57606a"/><text x="920" y="35">APB 总线 / DUT</text><text x="920" y="51" font-weight="400" font-size="11">interface</text>
+  </g>
+  <g stroke="#b6bdc5" stroke-width="1.2" stroke-dasharray="4 4">
+    <path d="M80 60 V668"/><path d="M220 60 V668"/><path d="M360 60 V668"/><path d="M500 60 V668"/><path d="M640 60 V668"/>
+    <path d="M780 60 V668"/><path d="M920 60 V668"/>
+  </g>
+
+  <g stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#uf)">
+    <path d="M80 140 H220"/>
+    <path d="M220 175 H360"/>
+    <path d="M360 210 H500"/>
+    <path d="M360 270 H640"/>
+    <path d="M640 305 H780"/>
+    <path d="M780 340 H920"/>
+    <path d="M360 430 H500"/>
+  </g>
+  <g stroke="#6e7781" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#ug)">
+    <path d="M500 238 H360"/>
+    <path d="M920 368 H780"/>
+    <path d="M780 396 H640"/>
+    <path d="M360 460 H220"/>
+    <path d="M220 600 H80"/>
+  </g>
+  <g stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#ub)">
+    <path d="M360 550 H220"/>
+  </g>
+
+  <g class="num">
+    <circle cx="94"  cy="140" r="10" fill="#1f6feb"/><text x="94"  y="144">1</text>
+    <circle cx="234" cy="175" r="10" fill="#1f6feb"/><text x="234" y="179">2</text>
+    <circle cx="374" cy="210" r="10" fill="#1f6feb"/><text x="374" y="214">3</text>
+    <circle cx="486" cy="238" r="10" fill="#6e7781"/><text x="486" y="242">4</text>
+    <circle cx="374" cy="270" r="10" fill="#1f6feb"/><text x="374" y="274">5</text>
+    <circle cx="654" cy="305" r="10" fill="#1f6feb"/><text x="654" y="309">6</text>
+    <circle cx="794" cy="340" r="10" fill="#1f6feb"/><text x="794" y="344">7</text>
+    <circle cx="906" cy="368" r="10" fill="#6e7781"/><text x="906" y="372">8</text>
+    <circle cx="700" cy="396" r="10" fill="#6e7781"/><text x="700" y="400">9</text>
+    <circle cx="374" cy="430" r="10" fill="#1f6feb"/><text x="374" y="434">10</text>
+    <circle cx="346" cy="460" r="10" fill="#6e7781"/><text x="346" y="464">11</text>
+
+    <circle cx="346" cy="550" r="10" fill="#1a8f4c"/><text x="346" y="554">12</text>
+    <circle cx="206" cy="600" r="10" fill="#6e7781"/><text x="206" y="604">13</text>
+  </g>
+
+  <g class="lbl" text-anchor="middle">
+    <text x="190" y="132" fill="#1f6feb">reg.write(status, value)</text>
+    <text x="290" y="157" fill="#1f6feb">do_write → uvm_reg_bus_op</text>
+    <text x="430" y="202" fill="#1f6feb">reg2bus(rw)</text>
+    <text x="430" y="230" fill="#6e7781">返回 bus item</text>
+    <text x="570" y="262" fill="#1f6feb">start_item / finish_item(item)</text>
+    <text x="710" y="297" fill="#1f6feb">get_next_item(tr)</text>
+    <text x="850" y="324" fill="#1f6feb">setup / access 相位</text>
+    <text x="800" y="384" fill="#6e7781">pready / prdata / pslverr</text>
+    <text x="650" y="388" fill="#6e7781">item_done()</text>
+    <text x="430" y="422" fill="#1f6feb">bus2reg(item, rw)</text>
+    <text x="280" y="452" fill="#6e7781">rw.status / rw.data</text>
+    <text x="290" y="530" fill="#1a8f4c">reg.predict(rw.data, kind)</text>
+    <text x="150" y="592" fill="#6e7781">返回 status</text>
+  </g>
+
+  <rect x="560" y="408" width="400" height="64" rx="7" fill="#fff" stroke="#8c959f"/>
+  <g font-size="11.5" fill="#4a5057">
+    <text x="572" y="428">provides_responses = 0：driver 把读数据直接写回</text>
+    <text x="572" y="445">同一个 item，不调用 put_response；步骤 10 的 item</text>
+    <text x="572" y="462">就是步骤 3 创建的那个。</text>
+  </g>
+  <rect x="560" y="528" width="400" height="86" rx="7" fill="#fff" stroke="#1a8f4c"/>
+  <g font-size="11.5" fill="#4a5057">
+    <text x="572" y="548">set_auto_predict(1)：步骤 12 由 map 自己调用</text>
+    <text x="572" y="565">predict()，不经过 monitor / predictor，也没有</text>
+    <text x="572" y="582">analysis 连线。按字段 access 属性（RW/RO/W1C…）</text>
+    <text x="572" y="599">推算新 mirrored 值。</text>
+  </g>
+</svg>
+
+    <table style="margin-top:14px">
+      <tr><th style="width:60px">步骤</th><th style="width:230px">谁 → 谁</th><th>数据 / 动作</th></tr>
+      <tr><td>1–11</td><td>序列 → reg → map → adapter → driver → DUT</td><td>与上一张图的步骤 1–11 完全相同：<code>reg2bus</code> 1 次，<code>bus2reg</code> 1 次（回填 status / data）</td></tr>
+      <tr><td>12</td><td>map → reg</td><td>map 在回填之后自己调 <code>predict()</code> 更新 mirrored；<b>取代</b>上一张图的步骤 13–17（monitor → predictor → bus2reg → get_reg_by_offset → predict）</td></tr>
+      <tr><td>13</td><td>reg → 序列</td><td>返回 status</td></tr>
+    </table>
+    <ul>
+      <li>主动路径不变，差别只在“谁来更新 mirrored”：显式预测是总线事务被 monitor 采到后由 predictor 完成，自动预测是 RAL 自己发起的访问完成时由 map 完成。</li>
+      <li>自动预测下 <code>bus2reg</code> 只在主动路径调 1 次；显式预测下会再多 1 次（predictor 内部）。</li>
+    </ul>
+  </div>
+
+
+  <h2 id="s4">④ 为什么 adapter 同时被 map 和 predictor 引用</h2>
+  <div class="card">
+    <p style="margin:0 0 10px">adapter 同时承担“出”和“回”两个方向的翻译，这两个方向必须互为逆运算，共用同一个实例最能保证这一点。</p>
+    <table>
+      <tr><th style="width:140px">引用者</th><th style="width:140px">调用的方法</th><th>作用</th></tr>
+      <tr><td><code>default_map</code></td><td><code>reg2bus()</code></td><td>寄存器操作转成总线 item（发出去）</td></tr>
+      <tr><td><code>predictor</code></td><td><code>bus2reg()</code></td><td>总线 item 还原成寄存器操作（收回来），才能用 map 按地址找寄存器</td></tr>
+    </table>
+    <ul>
+      <li><b>对称性</b>：<code>reg2bus</code> 与 <code>bus2reg</code> 是一对互逆操作。若两边规则不同（例如一个做了地址偏移转换、另一个没做），predictor 还原的地址与 map 登记的地址对不上，会找不到寄存器或更新错寄存器。</li>
+      <li><b>配置一致</b>：<code>supports_byte_enable</code>、<code>provides_responses</code> 等属性只设置一次。</li>
+      <li><b>只维护一处</b>：总线格式变化时只改一个 adapter 类，两条路径同时生效。</li>
+      <li><b>避免状态不同步</b>：adapter 内部若带状态（基址、位宽配置），两个实例可能不一致。</li>
+      <li><b>不是硬性限制</b>：UVM 并不强制同一对象，两个同类型实例也能工作，但没有收益且易埋隐患，惯例是共用。</li>
+    </ul>
+<pre style="margin-top:10px"><span class="c">// gmii_mac_env.sv</span>
+regmodel.default_map.set_sequencer(apb_agent.seqr, reg_adapter);  <span class="c">// map 引用 reg_adapter</span>
+reg_predictor.adapter = reg_adapter;                              <span class="c">// predictor 引用同一个 reg_adapter</span></pre>
+  </div>
+
+  <h2 id="s5">⑤ 工程实例：gmii_vbd_uvm（GMII MAC + APB）</h2>
+  <div class="sub" style="margin:-4px 0 12px">对应源码：<code>gmii_mac_env.sv</code>、<code>gmii_apb_reg_adapter.sv</code>、<code>gmii_apb_monitor.sv</code>、<code>gmii_apb_driver.sv</code></div>
+
+  <h3 id="p1">5.1 完整数据流图</h3>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:var(--fw)"></i>主动路径：reg.write()/read() 发出去</span>
+      <span><i class="sw" style="border-color:var(--bw)"></i>被动路径：monitor 采样，predictor 更新镜像值</span>
+      <span><i class="sw d" style="border-color:#6e7781"></i>读数据回填</span>
+    </div>
+
+<svg viewBox="0 0 1200 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UVM RAL 关系图">
+  <defs>
+    <marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+
+  <!-- ===== 左：RAL 模型 ===== -->
+  <rect x="40" y="20" width="360" height="60" rx="8" fill="#fff" stroke="#8c959f" stroke-width="1.5"/>
+  <text class="box-t" x="220" y="44" text-anchor="middle">测试序列 (uvm_sequence)</text>
+  <text class="box-s" x="220" y="64" text-anchor="middle">regmodel.REG.write(...) / read(...) / mirror(...)</text>
+
+  <rect x="40" y="110" width="360" height="300" rx="10" fill="#faf7ff" stroke="#6f42c1" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="56" y="132" font-size="13" font-weight="700" fill="#6f42c1">uvm_reg_block  regmodel</text>
+
+  <rect x="60" y="150" width="320" height="70" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.5"/>
+  <text class="box-t" x="220" y="175" text-anchor="middle" fill="#4c2889">uvm_reg / uvm_reg_field</text>
+  <text class="box-s" x="220" y="196" text-anchor="middle">desired 值 · mirrored 值 · access 属性 (RW/RO/W1C…)</text>
+  <text class="box-s" x="220" y="212" text-anchor="middle">predict() 在这里更新 mirrored</text>
+
+  <rect x="60" y="290" width="320" height="100" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.5"/>
+  <text class="box-t" x="220" y="313" text-anchor="middle" fill="#4c2889">uvm_reg_map  (default_map)</text>
+  <text class="box-s" x="220" y="333" text-anchor="middle">寄存器 ↔ 地址偏移</text>
+  <text class="box-s" x="220" y="350" text-anchor="middle">set_sequencer(apb_agent.seqr, reg_adapter)</text>
+  <text class="box-s" x="220" y="367" text-anchor="middle">set_auto_predict(0)  — 镜像只由 predictor 更新</text>
+
+  <!-- ===== 中：adapter / predictor ===== -->
+  <rect x="470" y="280" width="260" height="110" rx="8" fill="#e8f1ff" stroke="#1f6feb" stroke-width="2"/>
+  <text class="box-t" x="600" y="304" text-anchor="middle" fill="#0b4fc0">gmii_apb_reg_adapter</text>
+  <text class="box-s" x="600" y="326" text-anchor="middle">reg2bus : uvm_reg_bus_op → gmii_apb_item</text>
+  <text class="box-s" x="600" y="344" text-anchor="middle">bus2reg : gmii_apb_item → uvm_reg_bus_op</text>
+  <text class="box-s" x="600" y="362" text-anchor="middle">provides_responses = 0</text>
+  <text class="box-s" x="600" y="378" text-anchor="middle">supports_byte_enable = 0</text>
+
+  <rect x="470" y="490" width="260" height="90" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="2"/>
+  <text class="box-t" x="600" y="513" text-anchor="middle" fill="#106a37">uvm_reg_predictor #(gmii_apb_item)</text>
+  <text class="box-s" x="600" y="533" text-anchor="middle">.map = regmodel.default_map</text>
+  <text class="box-s" x="600" y="550" text-anchor="middle">.adapter = reg_adapter  (与 map 同一实例)</text>
+  <text class="box-s" x="600" y="567" text-anchor="middle">.bus_in  (analysis imp)</text>
+
+  <!-- ===== 右：APB agent ===== -->
+  <rect x="800" y="110" width="380" height="490" rx="10" fill="#fffaf2" stroke="#b35900" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="816" y="132" font-size="13" font-weight="700" fill="#b35900">gmii_apb_agent</text>
+
+  <rect x="830" y="150" width="320" height="60" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.5"/>
+  <text class="box-t" x="990" y="175" text-anchor="middle">sequencer  (apb_agent.seqr)</text>
+  <text class="box-s" x="990" y="195" text-anchor="middle">map 绑定的就是它</text>
+
+  <rect x="830" y="270" width="150" height="70" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.5"/>
+  <text class="box-t" x="905" y="296" text-anchor="middle">driver</text>
+  <text class="box-s" x="905" y="315" text-anchor="middle">驱动 APB 时序</text>
+  <text class="box-s" x="905" y="330" text-anchor="middle">读数据写回 item</text>
+
+  <rect x="820" y="410" width="350" height="40" rx="6" fill="#ffe0b2" stroke="#b35900" stroke-width="1.5"/>
+  <text class="box-t" x="995" y="435" text-anchor="middle">gmii_apb_if (APB 总线)</text>
+
+  <rect x="1010" y="500" width="150" height="70" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.5"/>
+  <text class="box-t" x="1085" y="526" text-anchor="middle">monitor</text>
+  <text class="box-s" x="1085" y="545" text-anchor="middle">successful_ap</text>
+  <text class="box-s" x="1085" y="560" text-anchor="middle">只发 slverr = 0</text>
+
+  <rect x="820" y="630" width="350" height="60" rx="8" fill="#eef0f2" stroke="#57606a" stroke-width="2"/>
+  <text class="box-t" x="995" y="665" text-anchor="middle">DUT  (gmii_mac CSR)</text>
+
+  <!-- ===== 主动路径（蓝） ===== -->
+  <g stroke="#1f6feb" stroke-width="2.4" fill="none" marker-end="url(#af)">
+    <path d="M250 80 V150"/>
+    <path d="M140 220 V290"/>
+    <path d="M380 320 H470"/>
+    <path d="M730 300 H780 V180 H830"/>
+    <path d="M905 210 V270"/>
+    <path d="M905 340 V410"/>
+    <path d="M905 450 V630"/>
+  </g>
+  <!-- 读数据回填 -->
+  <path d="M470 365 H380" stroke="#6e7781" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#ag)"/>
+
+  <!-- ===== 被动路径（绿） ===== -->
+  <g stroke="#1a8f4c" stroke-width="2.4" fill="none" marker-end="url(#ab)">
+    <path d="M1085 450 V500"/>
+    <path d="M1010 535 H730"/>
+    <path d="M600 490 V390"/>
+    <path d="M470 560 H300 V390"/>
+    <path d="M300 290 V220" stroke-dasharray="6 4"/>
+  </g>
+
+  <!-- ===== 步骤编号圆点 ===== -->
+  <g>
+    <circle cx="250" cy="100" r="11" fill="#1f6feb"/><text class="num" x="250" y="104">1</text>
+    <circle cx="140" cy="255" r="11" fill="#1f6feb"/><text class="num" x="140" y="259">2</text>
+    <circle cx="425" cy="320" r="11" fill="#1f6feb"/><text class="num" x="425" y="324">3</text>
+    <circle cx="780" cy="240" r="11" fill="#1f6feb"/><text class="num" x="780" y="244">4</text>
+    <circle cx="905" cy="240" r="11" fill="#1f6feb"/><text class="num" x="905" y="244">5</text>
+    <circle cx="905" cy="380" r="11" fill="#1f6feb"/><text class="num" x="905" y="384">6</text>
+    <circle cx="425" cy="365" r="11" fill="#6e7781"/><text class="num" x="425" y="369">R</text>
+
+    <circle cx="1085" cy="475" r="11" fill="#1a8f4c"/><text class="num" x="1085" y="479">7</text>
+    <circle cx="870" cy="535" r="11" fill="#1a8f4c"/><text class="num" x="870" y="539">8</text>
+    <circle cx="600" cy="440" r="11" fill="#1a8f4c"/><text class="num" x="600" y="444">9</text>
+    <circle cx="300" cy="470" r="11" fill="#1a8f4c"/><text class="num" x="300" y="474">10</text>
+    <circle cx="300" cy="255" r="11" fill="#1a8f4c"/><text class="num" x="300" y="259">11</text>
+  </g>
+
+  <!-- ===== 连线说明文字 ===== -->
+  <g class="lbl">
+    <text x="266" y="104" fill="#1f6feb">reg.write()</text>
+    <text x="156" y="248" fill="#1f6feb">uvm_reg_bus_op</text>
+    <text x="156" y="266" fill="#1f6feb">(kind/addr/data)</text>
+    <text x="392" y="312" fill="#1f6feb" text-anchor="middle" style="display:none">x</text>
+    <text x="425" y="304" fill="#1f6feb" text-anchor="middle">reg2bus</text>
+    <text x="740" y="268" fill="#1f6feb">gmii_apb_item</text>
+    <text x="740" y="284" fill="#1f6feb">start/finish_item</text>
+    <text x="921" y="236" fill="#1f6feb">get_next_item</text>
+    <text x="921" y="380" fill="#1f6feb">paddr/pwdata/pwrite</text>
+    <text x="921" y="396" fill="#1f6feb">psel/penable/pready</text>
+    <text x="921" y="560" fill="#1f6feb">写/读 CSR</text>
+
+    <text x="408" y="392" fill="#6e7781">bus2reg</text>
+    <text x="408" y="408" fill="#6e7781">读数据/status</text>
+
+    <text x="1101" y="475" fill="#1a8f4c">采样总线</text>
+    <text x="870" y="520" fill="#1a8f4c" text-anchor="middle">successful_ap.write(tr)</text>
+    <text x="616" y="436" fill="#1a8f4c">bus2reg</text>
+    <text x="316" y="468" fill="#1a8f4c">map 按地址找 reg</text>
+    <text x="316" y="484" fill="#1a8f4c">get_reg_by_offset</text>
+    <text x="316" y="250" fill="#1a8f4c">reg.predict()</text>
+    <text x="316" y="266" fill="#1a8f4c">更新 mirrored</text>
+  </g>
+
+  <!-- 底部提示 -->
+  <text x="40" y="620" font-size="12.5" fill="#59636e">注：主动路径发出的事务也会被 monitor 采到，所以同样会经过被动路径 7→11 更新镜像值。</text>
+  <text x="40" y="640" font-size="12.5" fill="#59636e">monitor 只转发 slverr=0 的事务，因此出错的访问不会改动 mirrored 值。</text>
+  <text x="40" y="660" font-size="12.5" fill="#59636e">map 与 predictor 必须共用同一个 adapter 实例，reg2bus / bus2reg 才对称。</text>
+</svg>
+  </div>
+
+  <h3 id="p2">5.2 步骤说明</h3>
+  <div class="grid">
+    <div class="card">
+      <span class="tag f">主动路径</span>
+      <table style="margin-top:8px">
+        <tr><th>#</th><th>动作</th></tr>
+        <tr><td class="n f">1</td><td>序列调用 <code>reg.write()</code> / <code>read()</code>（前门访问）</td></tr>
+        <tr><td class="n f">2</td><td>reg 生成 <code>uvm_reg_bus_op</code>（kind、addr、data），交给所属 map</td></tr>
+        <tr><td class="n f">3</td><td>map 调用 <code>adapter.reg2bus()</code>，得到 <code>gmii_apb_item</code></td></tr>
+        <tr><td class="n f">4</td><td>map 在已绑定的 sequencer 上 <code>start_item / finish_item</code></td></tr>
+        <tr><td class="n f">5</td><td>driver 通过 <code>get_next_item</code> 取到 item</td></tr>
+        <tr><td class="n f">6</td><td>driver 按 APB 时序驱动 DUT；读操作把 <code>prdata</code> 写回 item，随后调用 <code>item_done()</code>（无 <code>put_response</code>）</td></tr>
+        <tr><td class="n r">R</td><td>因 <code>provides_responses=0</code>，map 对同一个 item 调用 <code>bus2reg()</code>，取读数据和 status 返回给 reg</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <span class="tag b">被动路径</span>
+      <table style="margin-top:8px">
+        <tr><th>#</th><th>动作</th></tr>
+        <tr><td class="n b">7</td><td>monitor 在总线上采样一次完整 APB 事务</td></tr>
+        <tr><td class="n b">8</td><td>仅当 <code>slverr==0</code> 时 <code>successful_ap.write(tr)</code>，进入 <code>predictor.bus_in</code></td></tr>
+        <tr><td class="n b">9</td><td>predictor 调用 <code>adapter.bus2reg()</code>，还原成 <code>uvm_reg_bus_op</code></td></tr>
+        <tr><td class="n b">10</td><td>predictor 用 <code>map</code> 按地址查找对应寄存器</td></tr>
+        <tr><td class="n b">11</td><td>调用 <code>reg.predict()</code>，按字段 access 属性更新 mirrored 值</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h3 id="p3">5.3 三个核心对象的职责</h3>
+  <div class="card">
+    <table>
+      <tr><th style="width:150px">对象</th><th>负责什么</th><th>不负责什么</th></tr>
+      <tr><td><b>uvm_reg_map</b></td><td>寄存器到地址的映射；持有 sequencer 和 adapter 的绑定关系；决定是否自动预测</td><td>不做格式转换，也不监听总线</td></tr>
+      <tr><td><b>uvm_reg_adapter</b></td><td>寄存器操作与总线 item 的双向转换：<code>reg2bus</code>（出）、<code>bus2reg</code>（回）</td><td>不发起访问，不保存寄存器值</td></tr>
+      <tr><td><b>uvm_reg_predictor</b></td><td>监听 monitor 的事务，借助 adapter 和 map 更新 mirrored 值</td><td>不发起访问，不驱动总线</td></tr>
+    </table>
+  </div>
+
+  <h3 id="p4">5.4 对应工程中的连接代码</h3>
+  <div class="card">
+<pre><span class="c">// gmii_mac_env.sv  connect_phase</span>
+regmodel.default_map.set_sequencer(apb_agent.seqr, reg_adapter);  <span class="c">// map ↔ sequencer + adapter    (步骤 3、4)</span>
+regmodel.default_map.set_auto_predict(0);                         <span class="c">// 关闭自动预测，避免重复更新</span>
+reg_predictor.map     = regmodel.default_map;                     <span class="c">// predictor 通过 map 查寄存器    (步骤 10)</span>
+reg_predictor.adapter = reg_adapter;                              <span class="c">// predictor 通过 adapter 翻译    (步骤 9)</span>
+apb_agent.mon.successful_ap.connect(reg_predictor.bus_in);        <span class="c">// monitor → predictor            (步骤 8)</span></pre>
+  </div>
+
+  <h3 id="p5">5.5 容易踩的坑</h3>
+  <div class="card">
+    <ul>
+      <li><b>自动预测与显式预测二选一</b>：同时打开会对同一次访问更新两次。</li>
+      <li><b>adapter 必须是同一个实例</b>：map 与 predictor 共用，保证 <code>reg2bus</code> / <code>bus2reg</code> 对称。</li>
+      <li><b><code>provides_responses</code> 要与 driver 行为一致</b>：为 0 时 driver 把读数据写回原 item；为 1 时 driver 必须 <code>put_response</code>。本工程 driver 只调用 <code>item_done()</code>，因此设为 0。</li>
+      <li><b>predictor 不检查 status</b>（UVM 1.2）：出错事务需要在 monitor 端过滤，本工程用 <code>successful_ap</code> 实现。</li>
+      <li><b>字段 access 属性要与 RTL 一致</b>：W1C、RC 等字段由 predictor 按属性预测，不一致会导致镜像值偏离。</li>
+      <li><b>predictor.map 必须是已绑定 sequencer 的 map</b>，否则无法完成地址到寄存器的查找。</li>
+    </ul>
+  </div>
+
+  <h2 id="s6">⑥ write / read 是否都调用 reg2bus / bus2reg</h2>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#1f6feb"></i>主动路径（发出）</span>
+      <span><i class="sw" style="border-color:#6e7781;border-top-style:dashed"></i>回填（item_done 之后）</span>
+      <span><i class="sw" style="border-color:#1a8f4c"></i>被动路径（monitor → predictor）</span>
+    </div>
+<svg viewBox="0 0 1240 530" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="write 与 read 的 reg2bus/bus2reg 调用次数">
+  <defs>
+    <marker id="wf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="wb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+    <marker id="wg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+  <text x="30" y="34" font-size="13" font-weight="700" fill="#1f6feb">前门 write：reg2bus 1 次 + bus2reg 2 次（回填 + predictor）</text>
+  <rect x="30" y="50" width="200" height="76" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="130" y="76" text-anchor="middle">reg.write(v)</text>
+  <text class="s" x="130" y="96" text-anchor="middle">map 查得地址、封装 bus_op</text>
+  <text class="s" x="130" y="112" text-anchor="middle">写入 desired 值</text>
+  <rect x="270" y="50" width="200" height="76" rx="8" fill="#e8f1ff" stroke="#1f6feb" stroke-width="1.8"/>
+  <text class="t" x="370" y="76" text-anchor="middle">adapter.reg2bus</text>
+  <text class="s" x="370" y="96" text-anchor="middle">kind = UVM_WRITE</text>
+  <text class="s" x="370" y="112" text-anchor="middle">生成 APB bus item</text>
+  <rect x="510" y="50" width="200" height="76" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="610" y="76" text-anchor="middle">driver → APB → DUT</text>
+  <text class="s" x="610" y="96" text-anchor="middle">pwrite=1，送出 pwdata</text>
+  <text class="s" x="610" y="112" text-anchor="middle">slverr 写回 item</text>
+  <rect x="750" y="50" width="200" height="76" rx="8" fill="#eef0f2" stroke="#6e7781" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text class="t" x="850" y="76" text-anchor="middle">adapter.bus2reg</text>
+  <text class="s" x="850" y="96" text-anchor="middle">回填 status</text>
+  <text class="s" x="850" y="112" text-anchor="middle">slverr → UVM_NOT_OK</text>
+  <rect x="990" y="50" width="200" height="76" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="1090" y="76" text-anchor="middle">monitor → predictor</text>
+  <text class="s" x="1090" y="96" text-anchor="middle">predictor 内再调 bus2reg</text>
+  <text class="s" x="1090" y="112" text-anchor="middle">按 pwdata → predict()</text>
+  <g stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#wf)"><path d="M230 88 H270"/><path d="M470 88 H510"/></g>
+  <path d="M710 88 H750" stroke="#6e7781" stroke-width="2.2" fill="none" stroke-dasharray="6 4" marker-end="url(#wg)"/>
+  <path d="M610 126 V152 H1090 V126" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#wb)"/>
+  <g class="lbl"><text x="850" y="170" fill="#1a8f4c" text-anchor="middle">monitor 采到同一事务（仅 slverr=0 转发）</text></g>
+  <circle cx="286" cy="50" r="10" fill="#1f6feb"/><text class="num" x="286" y="54">1</text>
+  <circle cx="766" cy="50" r="10" fill="#6e7781"/><text class="num" x="766" y="54">2</text>
+  <circle cx="1006" cy="50" r="10" fill="#1a8f4c"/><text class="num" x="1006" y="54">3</text>
+  <text x="30" y="224" font-size="13" font-weight="700" fill="#1f6feb">前门 read：调用次数相同，区别在于读数据经 bus2reg 回到 rw.data</text>
+  <rect x="30" y="240" width="200" height="76" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="130" y="266" text-anchor="middle">reg.read(v)</text>
+  <text class="s" x="130" y="286" text-anchor="middle">map 查得地址、封装 bus_op</text>
+  <text class="s" x="130" y="302" text-anchor="middle">最终返回 rw.data</text>
+  <rect x="270" y="240" width="200" height="76" rx="8" fill="#e8f1ff" stroke="#1f6feb" stroke-width="1.8"/>
+  <text class="t" x="370" y="266" text-anchor="middle">adapter.reg2bus</text>
+  <text class="s" x="370" y="286" text-anchor="middle">kind = UVM_READ</text>
+  <text class="s" x="370" y="302" text-anchor="middle">生成 APB bus item</text>
+  <rect x="510" y="240" width="200" height="76" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="610" y="266" text-anchor="middle">driver → APB → DUT</text>
+  <text class="s" x="610" y="286" text-anchor="middle">pwrite=0，等待 pready</text>
+  <text class="s" x="610" y="302" text-anchor="middle">prdata、slverr 写回 item</text>
+  <rect x="750" y="240" width="200" height="76" rx="8" fill="#eef0f2" stroke="#6e7781" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text class="t" x="850" y="266" text-anchor="middle">adapter.bus2reg</text>
+  <text class="s" x="850" y="286" text-anchor="middle">回填 rw.data + status</text>
+  <text class="s" x="850" y="302" text-anchor="middle">读数据只能靠它返回</text>
+  <rect x="990" y="240" width="200" height="76" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="1090" y="266" text-anchor="middle">monitor → predictor</text>
+  <text class="s" x="1090" y="286" text-anchor="middle">predictor 内再调 bus2reg</text>
+  <text class="s" x="1090" y="302" text-anchor="middle">按 prdata → predict()</text>
+  <g stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#wf)"><path d="M230 278 H270"/><path d="M470 278 H510"/></g>
+  <path d="M710 278 H750" stroke="#6e7781" stroke-width="2.2" fill="none" stroke-dasharray="6 4" marker-end="url(#wg)"/>
+  <path d="M610 316 V342 H1090 V316" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#wb)"/>
+  <g class="lbl"><text x="850" y="360" fill="#1a8f4c" text-anchor="middle">monitor 采到同一事务（仅 slverr=0 转发）</text></g>
+  <circle cx="286" cy="240" r="10" fill="#1f6feb"/><text class="num" x="286" y="244">1</text>
+  <circle cx="766" cy="240" r="10" fill="#6e7781"/><text class="num" x="766" y="244">2</text>
+  <circle cx="1006" cy="240" r="10" fill="#1a8f4c"/><text class="num" x="1006" y="244">3</text>
+
+  <rect x="30" y="400" width="1180" height="112" rx="10" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text class="t" x="50" y="426">不会调用 reg2bus / bus2reg 的情况</text>
+  <text class="s" x="50" y="452">UVM_BACKDOOR 的 write / read：直接访问 HDL 路径，不经过 map、adapter、sequencer，predictor 也看不到。</text>
+  <text class="s" x="50" y="474">peek() / poke()：本身就是后门访问，同上。</text>
+  <text class="s" x="50" y="496">set() / get() / predict()：只修改或读取模型里的 desired / mirrored 值，不产生总线事务。</text>
+</svg>
+  </div>
+
+<div class="card" style="margin-top:14px">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#1f6feb"></i>主动路径（发出）</span>
+      <span><i class="sw" style="border-color:#6e7781;border-top-style:dashed"></i>回填（item_done 之后）</span>
+      <span><i class="sw" style="border-color:#1a8f4c"></i>更新镜像值（map 自己调 predict）</span>
+    </div>
+<svg viewBox="0 0 1240 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="自动预测下 write 与 read 的 reg2bus/bus2reg 调用">
+  <defs>
+    <marker id="xf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="xb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+    <marker id="xg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4a5057"/></marker>
+  </defs>
+  <text x="30" y="30" font-size="13" font-weight="700" fill="#1a8f4c">自动预测（set_auto_predict(1)）：write 与 read 仍各调 reg2bus 1 次 + bus2reg 1 次，不再有 monitor → predictor</text>
+  <rect x="30" y="46" width="200" height="76" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="130" y="72" text-anchor="middle">reg.write(v)</text>
+  <text class="s" x="130" y="92" text-anchor="middle">map 查得地址、封装 bus_op</text>
+  <text class="s" x="130" y="108" text-anchor="middle">写入 desired 值</text>
+  <rect x="270" y="46" width="200" height="76" rx="8" fill="#e8f1ff" stroke="#1f6feb" stroke-width="1.8"/>
+  <text class="t" x="370" y="72" text-anchor="middle">adapter.reg2bus</text>
+  <text class="s" x="370" y="92" text-anchor="middle">kind = UVM_WRITE</text>
+  <text class="s" x="370" y="108" text-anchor="middle">生成 APB bus item</text>
+  <rect x="510" y="46" width="200" height="76" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="610" y="72" text-anchor="middle">driver → APB → DUT</text>
+  <text class="s" x="610" y="92" text-anchor="middle">pwrite=1，送出 pwdata</text>
+  <text class="s" x="610" y="108" text-anchor="middle">slverr 写回 item</text>
+  <rect x="750" y="46" width="200" height="76" rx="8" fill="#eef0f2" stroke="#6e7781" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text class="t" x="850" y="72" text-anchor="middle">adapter.bus2reg</text>
+  <text class="s" x="850" y="92" text-anchor="middle">回填 status</text>
+  <text class="s" x="850" y="108" text-anchor="middle">slverr → UVM_NOT_OK</text>
+  <rect x="990" y="46" width="200" height="76" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="1090" y="72" text-anchor="middle">map 内部调 reg.predict()</text>
+  <text class="s" x="1090" y="92" text-anchor="middle">不需要 predictor</text>
+  <text class="s" x="1090" y="108" text-anchor="middle">按 pwdata 更新 mirrored</text>
+  <g stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#xf)"><path d="M230 84 H270"/><path d="M470 84 H510"/></g>
+  <path d="M710 84 H750" stroke="#6e7781" stroke-width="2.2" fill="none" stroke-dasharray="6 4" marker-end="url(#xg)"/>
+  <path d="M950 84 H990" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#xb)"/>
+  <g class="lbl"><text x="930" y="38" fill="#1a8f4c" text-anchor="middle">回填后直接调用</text></g>
+  <circle cx="286" cy="46" r="10" fill="#1f6feb"/><text class="num" x="286" y="50">1</text>
+  <circle cx="766" cy="46" r="10" fill="#6e7781"/><text class="num" x="766" y="50">2</text>
+  <circle cx="1006" cy="46" r="10" fill="#1a8f4c"/><text class="num" x="1006" y="50">3</text>
+  <rect x="30" y="196" width="200" height="76" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="130" y="222" text-anchor="middle">reg.read(v)</text>
+  <text class="s" x="130" y="242" text-anchor="middle">map 查得地址、封装 bus_op</text>
+  <text class="s" x="130" y="258" text-anchor="middle">最终返回 rw.data</text>
+  <rect x="270" y="196" width="200" height="76" rx="8" fill="#e8f1ff" stroke="#1f6feb" stroke-width="1.8"/>
+  <text class="t" x="370" y="222" text-anchor="middle">adapter.reg2bus</text>
+  <text class="s" x="370" y="242" text-anchor="middle">kind = UVM_READ</text>
+  <text class="s" x="370" y="258" text-anchor="middle">生成 APB bus item</text>
+  <rect x="510" y="196" width="200" height="76" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="610" y="222" text-anchor="middle">driver → APB → DUT</text>
+  <text class="s" x="610" y="242" text-anchor="middle">pwrite=0，等待 pready</text>
+  <text class="s" x="610" y="258" text-anchor="middle">prdata、slverr 写回 item</text>
+  <rect x="750" y="196" width="200" height="76" rx="8" fill="#eef0f2" stroke="#6e7781" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text class="t" x="850" y="222" text-anchor="middle">adapter.bus2reg</text>
+  <text class="s" x="850" y="242" text-anchor="middle">回填 rw.data + status</text>
+  <text class="s" x="850" y="258" text-anchor="middle">读数据只能靠它返回</text>
+  <rect x="990" y="196" width="200" height="76" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="1090" y="222" text-anchor="middle">map 内部调 reg.predict()</text>
+  <text class="s" x="1090" y="242" text-anchor="middle">不需要 predictor</text>
+  <text class="s" x="1090" y="258" text-anchor="middle">按 prdata 更新 mirrored</text>
+  <g stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#xf)"><path d="M230 234 H270"/><path d="M470 234 H510"/></g>
+  <path d="M710 234 H750" stroke="#6e7781" stroke-width="2.2" fill="none" stroke-dasharray="6 4" marker-end="url(#xg)"/>
+  <path d="M950 234 H990" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#xb)"/>
+  <g class="lbl"><text x="930" y="188" fill="#1a8f4c" text-anchor="middle">回填后直接调用</text></g>
+  <circle cx="286" cy="196" r="10" fill="#1f6feb"/><text class="num" x="286" y="200">1</text>
+  <circle cx="766" cy="196" r="10" fill="#6e7781"/><text class="num" x="766" y="200">2</text>
+  <circle cx="1006" cy="196" r="10" fill="#1a8f4c"/><text class="num" x="1006" y="200">3</text>
+  <rect x="30" y="320" width="1180" height="100" rx="10" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text class="t" x="50" y="346" fill="#1a8f4c">与显式预测的差别（对照上图）</text>
+  <text class="s" x="50" y="372">第 3 步改为由 map 自己在事务结束后调用 predict()，不再经过 monitor 与 predictor，所以 monitor 与 RAL 之间没有任何连线。</text>
+  <text class="s" x="50" y="394">只有 RAL 自己发起的访问能更新镜像值；其他 master 或直接发总线 item 的 sequence 改了寄存器，镜像值不会跟着变。</text>
+</svg>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <table>
+      <tr><th>场景</th><th>reg2bus</th><th>主动 bus2reg（回填）</th><th>predictor 的 bus2reg</th><th>说明</th></tr>
+      <tr><td>前门 <code>write()</code></td><td>1 次</td><td>1 次</td><td>1 次</td><td>主动 bus2reg 主要回填 status；数据不需要取回，但 RAL 仍会调用</td></tr>
+      <tr><td>前门 <code>read()</code></td><td>1 次</td><td>1 次</td><td>1 次</td><td>读数据靠主动 bus2reg 回到 <code>rw.data</code>，缺了它读不到值</td></tr>
+      <tr><td><code>mirror()</code> / <code>update()</code></td><td>随内部 read / write</td><td>同左</td><td>同左</td><td>mirror 内部是一次前门读，再与 mirrored 值比较</td></tr>
+      <tr><td>后门访问、<code>peek</code> / <code>poke</code></td><td>0</td><td>0</td><td>0</td><td>不经总线，monitor 也采不到</td></tr>
+      <tr><td><code>set</code> / <code>get</code> / <code>predict</code></td><td>0</td><td>0</td><td>0</td><td>只操作模型内部的值</td></tr>
+    </table>
+    <ul>
+      <li>主动 bus2reg 的对象取决于 <code>provides_responses</code>：为 0 时就是发出去的同一个 item（本工程）；为 1 时是 driver 经 <code>put_response</code> 返回的另一个 item。</li>
+      <li>write 与 read 对 predictor 的差别仅在 <code>predict()</code> 的 kind：按 <code>UVM_PREDICT_WRITE</code> 还是 <code>UVM_PREDICT_READ</code> 推算镜像值。</li>
+    </ul>
+  </div>
+
+  <h2 id="s7">⑦ 自动预测与显式预测</h2>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#1f6feb"></i>主动路径（发出）</span>
+      <span><i class="sw" style="border-color:#6e7781;border-top-style:dashed"></i>回填 / 引用关系</span>
+      <span><i class="sw" style="border-color:#1a8f4c"></i>预测路径（更新 mirrored）</span>
+    </div>
+<svg viewBox="0 0 1240 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="自动预测与显式预测的连接关系对比">
+  <defs>
+    <marker id="pf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="pb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+    <marker id="pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+
+  <!-- 面板 A：自动预测 -->
+  <rect x="20" y="16" width="1200" height="236" rx="12" fill="#fbfcfe" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text class="t" x="40" y="42" fill="#0b4fc0">A. 自动预测：set_auto_predict(1)，由 map 在事务结束后自己调用 predict()</text>
+  <rect x="30" y="70" width="220" height="70" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="140" y="94" text-anchor="middle">reg.write() / read()</text>
+  <text class="s" x="140" y="113" text-anchor="middle">发起前门访问</text>
+  <rect x="330" y="70" width="260" height="70" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="460" y="94" text-anchor="middle">uvm_reg_map</text>
+  <text class="s" x="460" y="113" text-anchor="middle">auto_predict = 1</text>
+  <text class="s" x="460" y="130" text-anchor="middle">持有 sequencer + adapter</text>
+  <rect x="670" y="70" width="260" height="70" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="800" y="94" text-anchor="middle">sequencer → driver → APB</text>
+  <text class="s" x="800" y="113" text-anchor="middle">→ DUT</text>
+  <rect x="330" y="180" width="260" height="56" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="460" y="204" text-anchor="middle">map 内部调用 reg.predict()</text>
+  <text class="s" x="460" y="223" text-anchor="middle">无需 predictor</text>
+  <rect x="960" y="70" width="240" height="70" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text class="t" x="1080" y="94" text-anchor="middle">monitor 与 RAL 无连接</text>
+  <text class="s" x="1080" y="113" text-anchor="middle">RAL 之外的访问</text>
+  <text class="s" x="1080" y="130" text-anchor="middle">不会更新镜像值</text>
+  <path d="M250 105 H330" stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#pf)"/>
+  <path d="M590 88 H670" stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#pf)"/>
+  <path d="M670 124 H590" stroke="#6e7781" stroke-width="2.2" fill="none" stroke-dasharray="6 4" marker-end="url(#pg)"/>
+  <path d="M460 140 V180" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#pb)"/>
+  <path d="M330 208 H140 V140" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#pb)"/>
+  <g class="lbl"><text x="630" y="82" fill="#1f6feb" text-anchor="middle">reg2bus</text></g>
+  <g class="lbl"><text x="630" y="142" fill="#6e7781" text-anchor="middle">bus2reg</text></g>
+  <g class="lbl"><text x="470" y="166" fill="#1a8f4c" text-anchor="start">回填后调用</text></g>
+  <g class="lbl"><text x="240" y="200" fill="#1a8f4c" text-anchor="middle">更新 mirrored</text></g>
+
+  <!-- 面板 B：显式预测 -->
+  <rect x="20" y="272" width="1200" height="272" rx="12" fill="#fbfcfe" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text class="t" x="40" y="298" fill="#106a37">B. 显式预测：set_auto_predict(0) + uvm_reg_predictor，由 predictor 监听总线后调用 predict()</text>
+  <rect x="30" y="326" width="220" height="70" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="140" y="350" text-anchor="middle">reg.write() / read()</text>
+  <text class="s" x="140" y="369" text-anchor="middle">发起前门访问</text>
+  <rect x="330" y="326" width="260" height="70" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="460" y="350" text-anchor="middle">uvm_reg_map</text>
+  <text class="s" x="460" y="369" text-anchor="middle">auto_predict = 0</text>
+  <text class="s" x="460" y="386" text-anchor="middle">只发请求，不更新镜像</text>
+  <rect x="700" y="326" width="230" height="70" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="815" y="350" text-anchor="middle">sequencer → driver → APB</text>
+  <text class="s" x="815" y="369" text-anchor="middle">→ DUT</text>
+  <rect x="700" y="440" width="230" height="70" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="815" y="464" text-anchor="middle">monitor</text>
+  <text class="s" x="815" y="483" text-anchor="middle">successful_ap</text>
+  <text class="s" x="815" y="500" text-anchor="middle">只转发 slverr = 0</text>
+  <rect x="310" y="440" width="250" height="70" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="435" y="464" text-anchor="middle">uvm_reg_predictor</text>
+  <text class="s" x="435" y="483" text-anchor="middle">bus2reg + get_reg_by_offset</text>
+  <text class="s" x="435" y="500" text-anchor="middle">.map / .adapter / .bus_in</text>
+  <rect x="30" y="440" width="220" height="70" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="140" y="464" text-anchor="middle">reg.predict()</text>
+  <text class="s" x="140" y="483" text-anchor="middle">按 access 属性</text>
+  <text class="s" x="140" y="500" text-anchor="middle">更新 mirrored</text>
+  <path d="M250 361 H330" stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#pf)"/>
+  <path d="M590 344 H700" stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#pf)"/>
+  <path d="M700 378 H590" stroke="#6e7781" stroke-width="2.2" fill="none" stroke-dasharray="6 4" marker-end="url(#pg)"/>
+  <path d="M815 396 V440" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#pb)"/>
+  <path d="M700 475 H560" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#pb)"/>
+  <path d="M310 475 H250" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#pb)"/>
+  <path d="M450 440 V396" stroke="#6e7781" stroke-width="2.2" fill="none" stroke-dasharray="6 4" marker-end="url(#pg)"/>
+  <g class="lbl"><text x="645" y="338" fill="#1f6feb" text-anchor="middle">reg2bus</text></g>
+  <g class="lbl"><text x="645" y="398" fill="#6e7781" text-anchor="middle">bus2reg</text></g>
+  <g class="lbl"><text x="825" y="424" fill="#1a8f4c" text-anchor="start">采样</text></g>
+  <g class="lbl"><text x="630" y="466" fill="#1a8f4c" text-anchor="middle">successful_ap</text></g>
+  <g class="lbl"><text x="630" y="496" fill="#1a8f4c" text-anchor="middle">→ bus_in</text></g>
+  <g class="lbl"><text x="280" y="468" fill="#1a8f4c" text-anchor="middle">调用</text></g>
+  <g class="lbl"><text x="460" y="426" fill="#6e7781" text-anchor="start">.map / .adapter 引用同一个实例</text></g>
+</svg>
+  </div>
+
+  <div class="grid2" style="margin-top:14px">
+    <div class="card"><span class="tag u">自动预测</span>
+<pre>regmodel.default_map.set_sequencer(apb_agent.seqr, reg_adapter);
+regmodel.default_map.set_auto_predict(1);   <span class="c">// 默认值</span>
+<span class="c">// 不创建 predictor，monitor 也不接 RAL</span></pre>
+    </div>
+    <div class="card"><span class="tag b">显式预测</span>
+<pre>regmodel.default_map.set_sequencer(apb_agent.seqr, reg_adapter);
+regmodel.default_map.set_auto_predict(0);
+
+reg_predictor = uvm_reg_predictor#(gmii_apb_item)::type_id::create("reg_predictor", this);
+reg_predictor.map     = regmodel.default_map;
+reg_predictor.adapter = reg_adapter;        <span class="c">// 与 map 同一实例</span>
+apb_agent.mon.successful_ap.connect(reg_predictor.bus_in);</pre>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <table>
+      <tr><th>对比项</th><th>自动预测</th><th>显式预测</th></tr>
+      <tr><td>谁调用 <code>predict()</code></td><td>map 内部，事务一结束就调用</td><td>predictor，收到 monitor 事务后调用</td></tr>
+      <tr><td><code>map.set_sequencer(seqr, adapter)</code></td><td>需要</td><td>需要</td></tr>
+      <tr><td><code>map.set_auto_predict</code></td><td>1（默认）</td><td>0</td></tr>
+      <tr><td>predictor 实例及 <code>.map</code> / <code>.adapter</code></td><td>不创建</td><td>需要，adapter 与 map 共用同一实例</td></tr>
+      <tr><td><code>monitor → predictor.bus_in</code></td><td>不连接</td><td>需要</td></tr>
+      <tr><td>RAL 之外的访问（其他 master、直接发总线 item）</td><td>看不到，镜像值会过期</td><td>能看到，镜像值保持正确</td></tr>
+      <tr><td>出错事务</td><td>由 <code>rw.status</code> 决定</td><td>取决于 monitor 是否转发；本工程只转发 <code>slverr==0</code></td></tr>
+      <tr><td>后门访问、<code>peek</code> / <code>poke</code></td><td>reg 自己更新</td><td>同左，不经过 predictor</td></tr>
+      <tr><td>代价</td><td>最简单</td><td>多一个组件和几行连接代码</td></tr>
+    </table>
+    <ul>
+      <li><b>怎么选</b>：只有一个 master 且所有访问都走 RAL，用自动预测；有多个 master、有直接发总线 item 的 sequence、或需要按 <code>slverr</code> 过滤，用显式预测。</li>
+      <li><b>二选一</b>：<code>auto_predict=1</code> 同时又接了 predictor，同一次访问会被 <code>predict()</code> 两次，W1C、RC 等字段的镜像值会出错。</li>
+    </ul>
+  </div>
+
+  <h3 id="q1">7.1 auto_predict=1 为什么不用创建 predictor、也不用连线</h3>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#1f6feb"></i>RAL 发起</span>
+      <span><i class="sw" style="border-color:#b35900"></i>总线旁听</span>
+      <span><i class="sw" style="border-color:#1a8f4c"></i>更新镜像值</span>
+    </div>
+<svg viewBox="0 0 1200 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="为什么 auto_predict=1 不需要 predictor">
+  <defs>
+    <marker id="qf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+    <marker id="qb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a8f4c"/></marker>
+  </defs>
+
+  <rect x="14" y="14" width="576" height="300" rx="12" fill="#fbfcfe" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text class="t" x="34" y="40" fill="#0b4fc0">A. 自动预测：发起者自己完成了更新</text>
+  <rect x="34" y="62" width="250" height="66" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="159" y="86" text-anchor="middle">reg.write() / read()</text>
+  <text class="s" x="159" y="105" text-anchor="middle">调用者就是这个 reg 对象</text>
+  <rect x="34" y="152" width="250" height="66" rx="8" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="159" y="176" text-anchor="middle">map 手里的 uvm_reg_bus_op</text>
+  <text class="s" x="159" y="195" text-anchor="middle">addr / data / kind / status</text>
+  <text class="s" x="159" y="212" text-anchor="middle">全都齐了</text>
+  <rect x="324" y="152" width="250" height="66" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="449" y="176" text-anchor="middle">reg.predict()</text>
+  <text class="s" x="449" y="195" text-anchor="middle">就地更新 mirrored</text>
+  <path d="M159 128 V152" stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#qf)"/>
+  <path d="M284 185 H324" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#qb)"/>
+  <g class="lbl"><text x="170" y="238" fill="#0b4fc0" text-anchor="middle">谁发起的、写了什么、成功与否，都不需要推断</text></g>
+  <g class="lbl"><text x="170" y="262" fill="#59636e" text-anchor="middle">monitor 只是旁路，没有订阅者，也就不需要连线</text></g>
+
+  <rect x="610" y="14" width="576" height="300" rx="12" fill="#fbfcfe" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text class="t" x="630" y="40" fill="#106a37">B. 显式预测：predictor 只能从总线 item 反推</text>
+  <rect x="630" y="62" width="250" height="66" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="755" y="86" text-anchor="middle">predictor.bus_in 收到 item</text>
+  <text class="s" x="755" y="105" text-anchor="middle">不知道是谁发起的</text>
+  <rect x="630" y="152" width="250" height="66" rx="8" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="755" y="176" text-anchor="middle">bus2reg → addr / data</text>
+  <text class="s" x="755" y="195" text-anchor="middle">map.get_reg_by_offset 反查</text>
+  <rect x="920" y="152" width="250" height="66" rx="8" fill="#e6f6ec" stroke="#1a8f4c" stroke-width="1.8"/>
+  <text class="t" x="1045" y="176" text-anchor="middle">reg.predict()</text>
+  <text class="s" x="1045" y="195" text-anchor="middle">更新 mirrored</text>
+  <path d="M755 128 V152" stroke="#1f6feb" stroke-width="2.2" fill="none" marker-end="url(#qf)"/>
+  <path d="M880 185 H920" stroke="#1a8f4c" stroke-width="2.2" fill="none" marker-end="url(#qb)"/>
+  <g class="lbl"><text x="790" y="238" fill="#106a37" text-anchor="middle">两步都是反推，所以才要 predictor 持续旁听总线</text></g>
+  <g class="lbl"><text x="790" y="262" fill="#59636e" text-anchor="middle">这也是 monitor.successful_ap → bus_in 这条线存在的理由</text></g>
+</svg>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <p style="margin:0 0 8px">predictor 的存在意义是解决一个信息缺口：<b>从一笔总线事务里反推“这是哪个寄存器、改了什么”</b>。</p>
+    <ul>
+      <li>predictor 只拿到一个总线 item，所以必须 <code>adapter.bus2reg</code> 还原 addr / data / kind。</li>
+      <li>再用 <code>map.get_reg_by_offset(addr)</code> 反查是哪个寄存器。</li>
+      <li>最后才能 <code>reg.predict()</code>。这三步都是反推。</li>
+    </ul>
+    <p style="margin:8px 0 0">而在 <code>auto_predict=1</code> 时，<code>reg.write()</code> / <code>read()</code> 是 RAL 自己发起的：调用者本身就是 <code>reg</code> 对象，<code>rw</code> 里带着 addr / data / kind，事务结束后 <code>bus2reg</code> 又把 status 和读数据回填进同一个 <code>rw</code>。信息没有缺口，map 在完成访问的同一处直接调用 <code>predict()</code>，既不需要 predictor，也不需要 monitor 连线。</p>
+    <p style="margin:8px 0 0"><b>代价</b>：这种方式只覆盖 RAL 自己发起的访问。其他 master、直接 <code>start_item</code> 发总线 item 的 sequence 改了寄存器，map 并不知道，镜像值会过期 —— 这正是要换成显式预测的场景。</p>
+  </div>
+
+  <h2 id="s8">⑧ 要点速记</h2>
+  <div class="grid2">
+    <div class="card">
+      <span class="tag u">APB 特有</span>
+      <ul>
+        <li>BUSTYPE = APB item，adapter 与 predictor 的泛型参数必须一致。</li>
+        <li>APB 没有 byte enable，<code>supports_byte_enable = 0</code>。</li>
+        <li>APB 读数据在 access 相位末（<code>pready</code>）才有效，driver 要等待。</li>
+        <li><code>pslverr</code> 通过 <code>bus2reg</code> 映射为 <code>UVM_NOT_OK</code>。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="tag r">通用规则</span>
+      <ul>
+        <li>换总线（AXI / AHB / Wishbone）只需改 adapter 和 agent，RAL 本体不变。</li>
+        <li>自动预测与显式预测二选一，不要同时开。</li>
+        <li>后门访问不经过总线，predictor 看不到。</li>
+        <li>predictor 不检查 status，出错事务要在 monitor 端过滤。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="s9">⑨ block / map / reg / field 层次关系</h2>
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="border-color:#6f42c1"></i>包含 / 拥有（父 → 子）</span>
+      <span><i class="sw d" style="border-color:#6e7781"></i>map 登记（reg / 子 map → 地址偏移）</span>
+      <span><i class="sw" style="border-color:#1f6feb"></i>map → 总线侧（sequencer + adapter）</span>
+    </div>
+
+<svg viewBox="0 0 1240 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="uvm_reg_block / map / reg / field 层次关系图">
+  <defs>
+    <marker id="ku" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6f42c1"/></marker>
+    <marker id="kg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+    <marker id="kb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker>
+  </defs>
+
+  <!-- 顶层 block -->
+  <rect x="440" y="20" width="360" height="70" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="2"/>
+  <text class="t" x="620" y="42" text-anchor="middle" fill="#4c2889">uvm_reg_block（顶层 regmodel）</text>
+  <text class="s" x="620" y="62" text-anchor="middle">容器：持有 map / reg / 子 block</text>
+  <text class="s" x="620" y="78" text-anchor="middle">build() 末尾 lock_model()</text>
+
+  <!-- 第二层 -->
+  <rect x="30" y="150" width="300" height="100" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="180" y="172" text-anchor="middle" fill="#4c2889">uvm_reg_block（子 block）</text>
+  <text class="s" x="180" y="194" text-anchor="middle">可多级嵌套，各自有 map</text>
+  <text class="s" x="180" y="212" text-anchor="middle">hdl_path 逐级拼接（后门用）</text>
+  <text class="s" x="180" y="230" text-anchor="middle">configure(parent) 指向上级 block</text>
+
+  <rect x="470" y="150" width="300" height="100" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="620" y="172" text-anchor="middle" fill="#4c2889">uvm_reg_map  default_map</text>
+  <text class="s" x="620" y="194" text-anchor="middle">地址空间视图：reg ↔ offset</text>
+  <text class="s" x="620" y="212" text-anchor="middle">一个 block 可有多个 map（多总线口）</text>
+  <text class="s" x="620" y="230" text-anchor="middle">get_reg_by_offset() 反查</text>
+
+  <rect x="910" y="150" width="300" height="100" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="1060" y="172" text-anchor="middle" fill="#4c2889">uvm_reg × N（寄存器）</text>
+  <text class="s" x="1060" y="194" text-anchor="middle">desired / mirrored 值</text>
+  <text class="s" x="1060" y="212" text-anchor="middle">write() read() mirror() predict()</text>
+  <text class="s" x="1060" y="230" text-anchor="middle">get_parent() → 所属 block</text>
+
+  <!-- 第三层 -->
+  <rect x="30" y="330" width="300" height="90" rx="9" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <text class="t" x="180" y="352" text-anchor="middle" fill="#57606a">反向 parent 指针（向上找）</text>
+  <text class="s" x="180" y="374" text-anchor="middle">field.get_parent() → reg</text>
+  <text class="s" x="180" y="390" text-anchor="middle">reg.get_parent() → block</text>
+  <text class="s" x="180" y="406" text-anchor="middle">block.get_parent() → 父 block</text>
+
+  <rect x="470" y="330" width="300" height="90" rx="9" fill="#fff3e0" stroke="#b35900" stroke-width="1.8"/>
+  <text class="t" x="620" y="352" text-anchor="middle" fill="#8a4600">sequencer + adapter</text>
+  <text class="s" x="620" y="374" text-anchor="middle">总线侧（APB agent）</text>
+  <text class="s" x="620" y="390" text-anchor="middle">前门访问经此转成总线事务</text>
+  <text class="s" x="620" y="406" text-anchor="middle">后门访问不经过这里</text>
+
+  <rect x="910" y="330" width="300" height="90" rx="9" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.8"/>
+  <text class="t" x="1060" y="352" text-anchor="middle" fill="#4c2889">uvm_reg_field × M（位段）</text>
+  <text class="s" x="1060" y="374" text-anchor="middle">size / lsb_pos / access（RW、RO、W1C…）</text>
+  <text class="s" x="1060" y="390" text-anchor="middle">reset / volatile / is_rand</text>
+  <text class="s" x="1060" y="406" text-anchor="middle">predict 时按 access 推算镜像值</text>
+
+  <!-- 包含关系 -->
+  <g stroke="#6f42c1" stroke-width="2.4" fill="none" marker-end="url(#ku)">
+    <path d="M440 55 H180 V150"/>
+    <path d="M620 90 V150"/>
+    <path d="M800 55 H1060 V150"/>
+    <path d="M1060 250 V330"/>
+  </g>
+  <!-- map 登记 -->
+  <g stroke="#6e7781" stroke-width="1.8" fill="none" stroke-dasharray="6 4" marker-end="url(#kg)">
+    <path d="M470 200 H330"/>
+    <path d="M770 200 H910"/>
+  </g>
+  <!-- map → 总线侧 -->
+  <path d="M620 250 V330" stroke="#1f6feb" stroke-width="2.4" fill="none" marker-end="url(#kb)"/>
+
+  <g class="lbl">
+    <text x="192" y="110" fill="#6f42c1">add_block / 子 block</text>
+    <text x="632" y="125" fill="#6f42c1">create_map()</text>
+    <text x="1072" y="110" fill="#6f42c1">reg.configure(blk)</text>
+    <text x="1048" y="300" fill="#6f42c1" text-anchor="end">field.configure(reg, …)</text>
+    <text x="400" y="192" fill="#6e7781" text-anchor="middle">add_submap()</text>
+    <text x="840" y="192" fill="#6e7781" text-anchor="middle">add_reg(reg, offset)</text>
+    <text x="632" y="300" fill="#1f6feb">set_sequencer(seqr, adapter)</text>
+  </g>
+
+  <!-- 位段示例 -->
+  <text class="t" x="30" y="462" fill="#4c2889">例：32bit 寄存器 CTRL（偏移 0x00）由多个 uvm_reg_field 拼成</text>
+  <rect x="30" y="480" width="590" height="56" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="5 4"/>
+  <text class="t" x="325" y="503" text-anchor="middle" fill="#57606a">reserved</text>
+  <text class="s" x="325" y="523" text-anchor="middle">[31:16]　未定义位，可不建 field</text>
+  <rect x="620" y="480" width="295" height="56" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.6"/>
+  <text class="t" x="767.5" y="503" text-anchor="middle" fill="#4c2889">ipg</text>
+  <text class="s" x="767.5" y="523" text-anchor="middle">[15:8]　RW</text>
+  <rect x="915" y="480" width="147.5" height="56" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.6"/>
+  <text class="t" x="988.75" y="503" text-anchor="middle" fill="#4c2889">speed</text>
+  <text class="s" x="988.75" y="523" text-anchor="middle">[7:4]　RW</text>
+  <rect x="1062.5" y="480" width="110.6" height="56" fill="#f1ebfb" stroke="#6f42c1" stroke-width="1.6"/>
+  <text class="t" x="1117.8" y="503" text-anchor="middle" fill="#4c2889">mode</text>
+  <text class="s" x="1117.8" y="523" text-anchor="middle">[3:1]　RW</text>
+  <rect x="1173.1" y="480" width="36.9" height="56" fill="#e8f1ff" stroke="#1f6feb" stroke-width="1.6"/>
+  <text class="t" x="1191.5" y="503" text-anchor="middle" fill="#0b4fc0">en</text>
+  <text class="s" x="1191.5" y="523" text-anchor="middle">[0]</text>
+  <text class="s" x="30" y="560">每个 uvm_reg_field 就是 reg 里的一段 bit slice；reg 整体对应一个地址偏移，field 没有自己的地址。</text>
+  <text class="s" x="30" y="578">前门访问以 reg 为单位发总线事务（可 byte enable），后门可直接对单个 field 的 HDL 路径读写。</text>
+</svg>
+
+    <table style="margin-top:14px">
+      <tr><th style="width:170px">类</th><th>与谁的关系</th><th>建立方式（build 阶段）</th></tr>
+      <tr><td>uvm_reg_block</td><td>包含 map、reg、子 block（还可含 uvm_mem、uvm_reg_file）</td><td><code>create_map()</code>、<code>reg.configure(this)</code>、<code>lock_model()</code></td></tr>
+      <tr><td>uvm_reg_map</td><td>登记 reg / 子 map 的地址偏移；持有 sequencer + adapter</td><td><code>map.add_reg(reg, offset)</code>、<code>add_submap()</code>、<code>set_sequencer()</code></td></tr>
+      <tr><td>uvm_reg</td><td>属于一个 block，可登记在多个 map；由若干 field 组成</td><td><code>reg.configure(blk_parent)</code>、<code>reg.build()</code></td></tr>
+      <tr><td>uvm_reg_field</td><td>属于一个 reg，描述其中一段 bit</td><td><code>field.configure(reg, size, lsb, access, …)</code></td></tr>
+    </table>
+
+    <pre style="margin-top:14px"><span class="c">// 1) reg 自己 build：先建 field（parent = reg）</span>
+class ctrl_reg extends uvm_reg;
+  rand uvm_reg_field en, mode;
+  function void build();
+    en = uvm_reg_field::type_id::create("en");
+    en.configure(this, 1, 0, "RW", 0, 1'h0, 1, 1, 0);
+  endfunction
+endclass
+
+<span class="c">// 2) block build：建 reg（parent = block），再由 map 登记偏移</span>
+class mac_block extends uvm_reg_block;
+  ctrl_reg ctrl;
+  function void build();
+    ctrl = ctrl_reg::type_id::create("ctrl");
+    ctrl.configure(this);
+    ctrl.build();
+    default_map = create_map("default_map", 'h0, 4, UVM_LITTLE_ENDIAN);
+    default_map.add_reg(ctrl, 'h0, "RW");
+    lock_model();
+  endfunction
+endclass</pre>
+    <ul>
+      <li>创建顺序自下而上：field → reg → block；登记地址自上而下：map 才知道 reg 的偏移，reg / field 本身不存地址。</li>
+      <li>前面几节讲的 reg2bus / predict 都从这里出发：<code>reg.write()</code> 先找到自己所在 map，由 map 取 sequencer + adapter 发出事务。</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function(){
+  var nav=document.getElementById('nav');
+  var heads=[].slice.call(document.querySelectorAll('.wrap h2[id], .wrap h3[id]'));
+  heads.forEach(function(h){
+    var l=document.createElement('a');
+    l.href='#'+h.id; l.textContent=h.textContent;
+    if(h.tagName==='H3') l.className='sub2';
+    l.addEventListener('click',function(){nav.classList.remove('open');});
+    nav.appendChild(l); h._a=l;
+  });
+  var links=heads.map(function(h){return h._a;});
+  var prog=document.getElementById('prog');
+  function spy(){
+    var y=window.scrollY+80, cur=0;
+    for(var i=0;i<heads.length;i++){ if(heads[i].offsetTop<=y) cur=i; }
+    links.forEach(function(l,i){ l.classList.toggle('on',i===cur); });
+    var max=document.documentElement.scrollHeight-window.innerHeight;
+    prog.style.width=(max>0?window.scrollY/max*100:0)+'%';
+    var on=links[cur]; if(on){
+      var r=on.getBoundingClientRect(), nr=nav.getBoundingClientRect();
+      if(r.top<nr.top+40||r.bottom>nr.bottom-20) on.scrollIntoView({block:'nearest'});
+    }
+  }
+  window.addEventListener('scroll',spy,{passive:true});
+  window.addEventListener('resize',spy);
+  document.getElementById('navbtn').addEventListener('click',function(){nav.classList.toggle('open');});
+  spy();
+})();
+</script>
+</body>
+</html>
