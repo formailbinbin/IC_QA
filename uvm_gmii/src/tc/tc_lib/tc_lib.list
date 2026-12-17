@@ -1,0 +1,8 @@
+gmii_mac_base_test.sv
+tc_reg_data_adhesion.sv
+tc_reg_hw_reset.sv
+tc_reg_quickly_addr_adhesion.sv
+gmii_mac_test.sv
+gmii_mac_tx_test.sv
+gmii_mac_rx_test.sv
+gmii_mac_stress_test.sv
