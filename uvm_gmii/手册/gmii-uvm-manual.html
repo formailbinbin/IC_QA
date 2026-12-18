@@ -113,7 +113,18 @@
   .toc li{margin:.18rem 0;line-height:1.5;}
   .toc a{color:var(--muted);display:block;padding:.12rem 0;border-left:2px solid transparent;padding-left:.1rem;}
   .toc a:hover{color:var(--accent);text-decoration:none;}
-  .toc > ol > li > a{color:var(--ink);font-weight:700;}
+  .toc-row{display:flex;align-items:baseline;gap:.3rem;}
+  .toc-row > a{flex:1 1 auto;min-width:0;}
+  .toc-toggle{
+    flex:0 0 auto;width:.9rem;height:.9rem;padding:0;margin:0;border:0;background:none;
+    cursor:pointer;color:var(--muted);font-size:.7rem;line-height:.9rem;text-align:center;
+  }
+  .toc-toggle::before{content:'\25B8';display:block;transition:transform .15s ease;}
+  li.open > .toc-row > .toc-toggle::before{transform:rotate(90deg);}
+  .toc-toggle:hover{color:var(--accent);}
+  .toc ol ol ol{margin:.1rem 0 .4rem 1.35rem;font-size:.76rem;}
+  .toc ol[hidden]{display:none;}
+  .toc > ol > li > .toc-row > a{color:var(--ink);font-weight:700;}
 
   main{min-width:0;}
   section{margin-bottom:4rem;scroll-margin-top:1.5rem;}
@@ -134,7 +145,7 @@
     font-size:1.12rem;margin:2.2rem 0 .8rem;padding-left:.75rem;
     border-left:3px solid var(--accent);line-height:1.4;font-weight:700;
   }
-  h4{font-size:.98rem;margin:1.4rem 0 .5rem;font-weight:700;}
+  h4{font-size:.98rem;margin:1.4rem 0 .5rem;font-weight:700;scroll-margin-top:1.5rem;}
   p{margin:.7rem 0;}
   ul,ol{padding-left:1.35rem;margin:.7rem 0;}
   li{margin:.32rem 0;}
@@ -315,51 +326,123 @@
   <nav class="toc">
     <p class="toc-title">目录</p>
     <ol>
-      <li><a href="#ch01">01 GMII 协议与接口</a>
-        <ol>
+      <li class="has-sub open"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="true" aria-controls="toc-ch01" aria-label="展开或收起 01 GMII 协议与接口"></button><a href="#ch01">01 GMII 协议与接口</a></span>
+        <ol id="toc-ch01">
           <li><a href="#ch01-1">信号定义</a></li>
-          <li><a href="#ch01-2">帧格式与 FCS</a></li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch01-2" aria-label="展开或收起 帧格式与 FCS"></button><a href="#ch01-2">帧格式与 FCS</a></span>
+            <ol class="toc-sub" id="toc-ch01-2" hidden>
+              <li><a href="#ch01-2-1">1.2.1 主机侧帧格式与线上帧格式对比</a></li>
+            </ol>
+          </li>
           <li><a href="#ch01-3">时序约定</a></li>
-          <li><a href="#ch01-4">设计裁剪与约定</a></li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch01-4" aria-label="展开或收起 设计裁剪与约定"></button><a href="#ch01-4">设计裁剪与约定</a></span>
+            <ol class="toc-sub" id="toc-ch01-4" hidden>
+              <li><a href="#ch01-4-1">01单一时钟源</a></li>
+              <li><a href="#ch01-4-2">02字节对齐</a></li>
+              <li><a href="#ch01-4-3">03冲突显式注入</a></li>
+              <li><a href="#ch01-4-4">04退避时隙可配</a></li>
+            </ol>
+          </li>
         </ol>
       </li>
-      <li><a href="#ch02">02 DUT 规格与架构</a>
-        <ol>
+      <li class="has-sub open"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="true" aria-controls="toc-ch02" aria-label="展开或收起 02 DUT 规格与架构"></button><a href="#ch02">02 DUT 规格与架构</a></span>
+        <ol id="toc-ch02">
           <li><a href="#ch02-1">功能规格概览</a></li>
           <li><a href="#ch02-2">顶层框图</a></li>
           <li><a href="#ch02-3">端口规格</a></li>
-          <li><a href="#ch02-4">接口时序</a></li>
-          <li><a href="#ch02-5">发送引擎规格</a></li>
-          <li><a href="#ch02-6">接收引擎规格</a></li>
-          <li><a href="#ch02-7">寄存器规格</a></li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch02-4" aria-label="展开或收起 接口时序"></button><a href="#ch02-4">接口时序</a></span>
+            <ol class="toc-sub" id="toc-ch02-4" hidden>
+              <li><a href="#ch02-4-1">2.4.1 APB 配置口（零等待周期）</a></li>
+              <li><a href="#ch02-4-2">2.4.2 主机发送字节流</a></li>
+              <li><a href="#ch02-4-3">2.4.3 主机接收字节流</a></li>
+              <li><a href="#ch02-4-4">2.4.4 GMII 收发帧时序</a></li>
+            </ol>
+          </li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch02-5" aria-label="展开或收起 发送引擎规格"></button><a href="#ch02-5">发送引擎规格</a></span>
+            <ol class="toc-sub" id="toc-ch02-5" hidden>
+              <li><a href="#ch02-5-1">2.5.1 状态机</a></li>
+              <li><a href="#ch02-5-2">2.5.2 帧封装与 FCS</a></li>
+              <li><a href="#ch02-5-3">2.5.3 启动条件与帧间间隙</a></li>
+              <li><a href="#ch02-5-4">2.5.4 冲突检测、jam 与退避</a></li>
+              <li><a href="#ch02-5-5">2.5.5 事件与统计</a></li>
+              <li><a href="#ch02-5-6">2.5.6 长度处理：短帧与超长帧</a></li>
+              <li><a href="#ch02-5-7">2.5.7 退避时隙解读与实测案例</a></li>
+            </ol>
+          </li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch02-6" aria-label="展开或收起 接收引擎规格"></button><a href="#ch02-6">接收引擎规格</a></span>
+            <ol class="toc-sub" id="toc-ch02-6" hidden>
+              <li><a href="#ch02-6-1">2.6.1 帧组装与 FCS 分离</a></li>
+              <li><a href="#ch02-6-2">2.6.2 帧结束判定优先级</a></li>
+              <li><a href="#ch02-6-3">2.6.3 目的地址过滤</a></li>
+              <li><a href="#ch02-6-4">2.6.4 帧缓冲、描述符与溢出</a></li>
+              <li><a href="#ch02-6-5">2.6.5 事件与统计</a></li>
+              <li><a href="#ch02-6-6">2.6.6 长度处理：短帧与超长帧</a></li>
+            </ol>
+          </li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch02-7" aria-label="展开或收起 寄存器规格"></button><a href="#ch02-7">寄存器规格</a></span>
+            <ol class="toc-sub" id="toc-ch02-7" hidden>
+              <li><a href="#ch02-7-1">2.7.1 访问规则</a></li>
+              <li><a href="#ch02-7-2">2.7.2 CTRL 字段</a></li>
+              <li><a href="#ch02-7-3">2.7.3 STATUS 字段（W1C）</a></li>
+              <li><a href="#ch02-7-4">2.7.4 配置与统计寄存器</a></li>
+            </ol>
+          </li>
           <li><a href="#ch02-8">参数、资源与限制</a></li>
-          <li><a href="#ch02-9">跨时钟域与设计假设</a></li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch02-9" aria-label="展开或收起 跨时钟域与设计假设"></button><a href="#ch02-9">跨时钟域与设计假设</a></span>
+            <ol class="toc-sub" id="toc-ch02-9" hidden>
+              <li><a href="#ch02-9-1">2.9.1 设计假设</a></li>
+            </ol>
+          </li>
         </ol>
       </li>
-      <li><a href="#ch03">03 验证架构</a>
-        <ol>
-          <li><a href="#ch03-1">平台层次与数据流</a></li>
+      <li class="has-sub open"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="true" aria-controls="toc-ch03" aria-label="展开或收起 03 验证架构"></button><a href="#ch03">03 验证架构</a></span>
+        <ol id="toc-ch03">
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch03-1" aria-label="展开或收起 平台层次与数据流"></button><a href="#ch03-1">平台层次与数据流</a></span>
+            <ol class="toc-sub" id="toc-ch03-1" hidden>
+              <li><a href="#ch03-1-1">3.1.1 层次划分</a></li>
+              <li><a href="#ch03-1-2">3.1.2 数据流与判定点</a></li>
+            </ol>
+          </li>
           <li><a href="#ch03-2">时钟、复位与采样</a></li>
           <li><a href="#ch03-3">激励架构</a></li>
-          <li><a href="#ch03-4">监视与帧重组</a></li>
-          <li><a href="#ch03-5">检查架构</a></li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch03-4" aria-label="展开或收起 监视与帧重组"></button><a href="#ch03-4">监视与帧重组</a></span>
+            <ol class="toc-sub" id="toc-ch03-4" hidden>
+              <li><a href="#ch03-4-1">3.4.1 帧重组规则</a></li>
+            </ol>
+          </li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch03-5" aria-label="展开或收起 检查架构"></button><a href="#ch03-5">检查架构</a></span>
+            <ol class="toc-sub" id="toc-ch03-5" hidden>
+              <li><a href="#ch03-5-1">3.5.1 end_of_check 收口检查</a></li>
+            </ol>
+          </li>
           <li><a href="#ch03-6">协议断言</a></li>
-          <li><a href="#ch03-7">覆盖率架构</a></li>
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch03-7" aria-label="展开或收起 覆盖率架构"></button><a href="#ch03-7">覆盖率架构</a></span>
+            <ol class="toc-sub" id="toc-ch03-7" hidden>
+              <li><a href="#ch03-7-1">3.7.1 采样源</a></li>
+            </ol>
+          </li>
           <li><a href="#ch03-8">组件与文件映射</a></li>
           <li><a href="#ch03-9">回归策略</a></li>
         </ol>
       </li>
-      <li><a href="#ch04">04 测试计划</a>
-        <ol>
-          <li><a href="#ch04-1">场景与用例</a></li>
+      <li class="has-sub open"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="true" aria-controls="toc-ch04" aria-label="展开或收起 04 测试计划"></button><a href="#ch04">04 测试计划</a></span>
+        <ol id="toc-ch04">
+          <li class="has-sub"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-ch04-1" aria-label="展开或收起 场景与用例"></button><a href="#ch04-1">场景与用例</a></span>
+            <ol class="toc-sub" id="toc-ch04-1" hidden>
+              <li><a href="#ch04-1-1">4.1.1 随机压力用例（gmii_mac_stress_test）</a></li>
+              <li><a href="#ch04-1-2">4.1.2 各用例的场景清单（执行顺序）</a></li>
+              <li><a href="#ch04-1-3">4.1.3 主回归 gmii_mac_test 场景明细（20 个）</a></li>
+              <li><a href="#ch04-csr">4.1.4 独立寄存器用例</a></li>
+            </ol>
+          </li>
           <li><a href="#ch04-2">覆盖点</a></li>
           <li><a href="#ch04-3">远端回归流程</a></li>
         </ol>
       </li>
       <li><a href="#ch05">05 检查点与常见坑</a></li>
       <li><a href="#ch06">06 实测结果</a></li>
-      <li><a href="#ch07">07 案例解读：一次 GMII 发送的波形</a>
-        <ol>
+      <li class="has-sub open"><span class="toc-row"><button class="toc-toggle" type="button" aria-expanded="true" aria-controls="toc-ch07" aria-label="展开或收起 07 案例解读：一次 GMII 发送的波形"></button><a href="#ch07">07 案例解读：一次 GMII 发送的波形</a></span>
+        <ol id="toc-ch07">
           <li><a href="#ch07-1">案例来源</a></li>
           <li><a href="#ch07-2">MAC 应该输出什么</a></li>
           <li><a href="#ch07-3">FCS 怎么算</a></li>
@@ -513,7 +596,7 @@
         避免「算法写错但双方一致」的假通过。
       </div>
 
-      <h4>1.2.1 主机侧帧格式与线上帧格式对比</h4>
+      <h4 id="ch01-2-1">1.2.1 主机侧帧格式与线上帧格式对比</h4>
       <p>
         主机送给 MAC 的<strong>不是完整的以太网帧</strong>，而是<strong>纯数据字节流</strong>：只有
         <code>DA + SA + 类型 + 负载</code>，前导码 / SFD 与 FCS 全部由 MAC 生成，帧尾用
@@ -607,19 +690,19 @@
       <h3 id="ch01-4">1.4 设计裁剪与约定</h3>
       <div class="card-grid">
         <div class="card">
-          <h4><span class="idx">01</span>单一时钟源</h4>
+          <h4 id="ch01-4-1"><span class="idx">01</span>单一时钟源</h4>
           <p>clk（125MHz）同时作为 APB 与 GMII 发送域时钟；rx_clk 由 PHY 提供，验证平台中相对 clk 偏移 2ns，用于暴露跨时钟域问题。</p>
         </div>
         <div class="card">
-          <h4><span class="idx">02</span>字节对齐</h4>
+          <h4 id="ch01-4-2"><span class="idx">02</span>字节对齐</h4>
           <p>GMII 为字节对齐接口，不存在 MII 的 dribble nibble；帧尾不处理半字节。</p>
         </div>
         <div class="card">
-          <h4><span class="idx">03</span>冲突显式注入</h4>
+          <h4 id="ch01-4-3"><span class="idx">03</span>冲突显式注入</h4>
           <p>验证平台的 PHY 模型不自动产生冲突，冲突通过 <code>PHY_COL</code> 激励在 MAC 发送期间显式拉高 <code>COL</code>，保证场景可复现。</p>
         </div>
         <div class="card">
-          <h4><span class="idx">04</span>退避时隙可配</h4>
+          <h4 id="ch01-4-4"><span class="idx">04</span>退避时隙可配</h4>
           <p><code>SLOT</code> 寄存器可缩短退避时隙（复位 64 字节周期），用于在可接受仿真时间内覆盖 16 次冲突的过度冲突场景。</p>
         </div>
       </div>
@@ -736,7 +819,7 @@
 
       <h3 id="ch02-4">2.4 接口时序</h3>
 
-      <h4>2.4.1 APB 配置口（零等待周期）</h4>
+      <h4 id="ch02-4-1">2.4.1 APB 配置口（零等待周期）</h4>
       <p>
         写操作由<strong>建立拍</strong>（psel=1、penable=0）与<strong>访问拍</strong>（psel=1、penable=1）组成；
         <code>pready</code> 恒为 1，<code>prdata</code> / <code>pslverr</code> 为组合输出，在访问拍内即有效，
@@ -777,7 +860,7 @@
         <figcaption>图 2-2 APB 写时序（零等待周期）</figcaption>
       </figure>
 
-      <h4>2.4.2 主机发送字节流</h4>
+      <h4 id="ch02-4-2">2.4.2 主机发送字节流</h4>
       <p>
         主机以 <code>valid / ready</code> 握手逐字节写入发送 FIFO，<code>last</code> 与该帧最后一个字节同拍有效。
         <code>ready</code> 为低时（发送 FIFO 满或 TX_EN=0）主机必须保持 <code>valid / data / last</code> 稳定。
@@ -817,7 +900,7 @@
         <figcaption>图 2-3 主机发送字节流握手（含反压）</figcaption>
       </figure>
 
-      <h4>2.4.3 主机接收字节流</h4>
+      <h4 id="ch02-4-3">2.4.3 主机接收字节流</h4>
       <p>
         MAC 按描述符顺序逐字节输出已提交帧，<code>rx_dout_last</code> 标记帧尾。
         主机拉低 <code>ready</code> 反压时，MAC 必须保持 <code>valid</code> 与数据稳定；
@@ -856,7 +939,7 @@
         <figcaption>图 2-4 主机接收字节流握手（含反压）</figcaption>
       </figure>
 
-      <h4>2.4.4 GMII 收发帧时序</h4>
+      <h4 id="ch02-4-4">2.4.4 GMII 收发帧时序</h4>
       <p>
         发送侧 <code>gtx_en</code> 从前导码首字节起连续有效到 FCS 末字节，帧尾后进入帧间间隙；
         <code>gtx_er</code> 仅在 <code>gtx_en</code> 有效期间允许出现。接收侧以 <code>grx_dv</code> 界定帧边界，
@@ -912,7 +995,7 @@
         因此 <code>gtx_en</code> 拉高后不会因主机断流产生欠载。冲突重传通过<strong>回滚 FIFO 读指针</strong>实现，不额外复制帧数据。
       </p>
 
-      <h4>2.5.1 状态机</h4>
+      <h4 id="ch02-5-1">2.5.1 状态机</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th class="mono">状态</th><th>行为</th><th>退出条件</th></tr></thead>
@@ -935,7 +1018,7 @@
         「无前导码的独立帧包络」，既违反 GMII 连续发送约定，也会让监视器把 jam 误判为一帧。
       </div>
 
-      <h4>2.5.2 帧封装与 FCS</h4>
+      <h4 id="ch02-5-2">2.5.2 帧封装与 FCS</h4>
       <ul>
         <li>前导码 7 字节 <code>0x55</code>，随后 SFD <code>0xD5</code>，再逐拍输出 FIFO 中的数据字节。</li>
         <li>CRC-32：反射多项式 <code>0xEDB88320</code>，初值 <code>0xFFFFFFFF</code>，每个数据字节更新一次。</li>
@@ -943,7 +1026,7 @@
         <li>帧内 <code>gtx_en</code> 连续有效，不插入空闲拍；<code>TX_ER_INJECT=1</code> 时在 FCS 四个字节期间拉高 <code>gtx_er</code>。</li>
       </ul>
 
-      <h4>2.5.3 启动条件与帧间间隙</h4>
+      <h4 id="ch02-5-3">2.5.3 启动条件与帧间间隙</h4>
       <ul>
         <li>启动条件：<code>tx_en=1</code> 且 FIFO 中存在完整帧（<code>frame_cnt≠0</code>），且（全双工 或 同步后 CRS 无效）。</li>
         <li>启动瞬间锁存帧起始读指针（冲突重传的回滚点）、CRC 初值与字节计数。</li>
@@ -952,7 +1035,7 @@
         <li>单帧长度上限为发送 FIFO 深度 4096 字节；更长的帧会占满 FIFO 并阻塞主机写入，但不会破坏已缓存帧。</li>
       </ul>
 
-      <h4>2.5.4 冲突检测、jam 与退避</h4>
+      <h4 id="ch02-5-4">2.5.4 冲突检测、jam 与退避</h4>
       <ul>
         <li>冲突检测条件：<code>!full_duplex</code> 且同步后 <code>COL</code> 有效，且当前状态 ∈ {PRE, SFD, DATA, FCS}。</li>
         <li>检测到冲突：产生 <code>ev_col</code>（COL_CNT+1、STATUS.TX_COL），读指针回滚到帧起始，<strong>保持 gtx_en 有效</strong>直接转入 JAM。</li>
@@ -963,7 +1046,7 @@
         <li>全双工模式下忽略 <code>CRS</code> / <code>COL</code>，不做载波侦听与重传。</li>
       </ul>
 
-      <h4>2.5.5 事件与统计</h4>
+      <h4 id="ch02-5-5">2.5.5 事件与统计</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th class="mono">事件</th><th>触发条件</th><th>副作用</th></tr></thead>
@@ -980,8 +1063,100 @@
         并转入 DRAIN 丢弃该帧、置 <code>ev_tx_err</code>，避免发送半截帧。
       </div>
 
+      <h4 id="ch02-5-6">2.5.6 长度处理：短帧与超长帧</h4>
+      <p>发送引擎<strong>不做任何长度判断</strong>：既不补齐短帧，也不对超长帧截断或丢弃，主机送入多少字节就发多少字节。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>情况</th><th>处理</th><th>可观测结果</th></tr></thead>
+          <tbody>
+            <tr><td>短帧（数据段 &lt; 60 字节，总长 &lt; 64）</td><td>原样发送：7 字节前导码 + SFD + 数据 + 4 字节 FCS，<strong>不补齐</strong></td><td>正常置 <code>ev_tx_done</code>、TX_CNT+1，不置 TX_ERR</td></tr>
+            <tr><td>超长帧（总长 &gt; 1518）</td><td>原样发送，<strong>不截断、不丢弃</strong>；发送引擎没有 <code>max_len</code> 端口，<code>MAX_LEN</code> 只作用于接收</td><td>正常置 <code>ev_tx_done</code>、TX_CNT+1</td></tr>
+            <tr><td>超过发送 FIFO 深度（&gt; 4096 字节）</td><td>整帧到齐才启动发送，该帧凑不齐 <code>last</code>，<code>tx_din_ready</code> 拉低反压主机</td><td>该帧发不出去，也不会发出半帧；已缓存帧不受影响</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>最小帧所需的填充由<strong>主机侧负责</strong>：数据段需自行补到 60 字节（60 + FCS 4 = 64），发送引擎把填充当作普通数据透传。</li>
+        <li>发送方向与长度相关的异常只有两种，都不是长度检查：DATA 态 FIFO 欠载（拉高 <code>gtx_er</code>、置 <code>ev_tx_err</code>、转 DRAIN 丢弃该帧）与半双工第 16 次冲突（置 <code>ev_tx_err</code>、丢弃该帧）。</li>
+        <li><code>ev_tx_err</code> 只置 <code>STATUS.TX_ERR</code>，<strong>不计入 ERR_CNT</strong>（ERR_CNT 仅统计接收方向的四类错误）。</li>
+      </ul>
+
+      <h4 id="ch02-5-7">2.5.7 退避时隙解读与实测案例</h4>
+      <p>
+        半双工下多个站点共享同一条介质，冲突无法避免：两个站点可能同时判定信道空闲并同时发送。
+        冲突被检测到后，发送方先发 32 位 jam 码，让总线上所有站点都感知到这次冲突；随后各站点
+        <strong>不能立刻重发</strong>，否则很可能再次撞在一起，于是各自随机延迟一段时间再从帧首重发，
+        这段随机延迟就是<strong>退避（backoff）</strong>。全双工下收发独立、不会冲突，因此不涉及退避。
+      </p>
+      <p>
+        <strong>退避时隙（slot）是退避的时间单位</strong>：站点在第 n 次冲突后从 <code>0 .. 2^n − 1</code> 中随机取一个数 r，
+        等待 <code>r × slotTime</code> 后重发。时隙长度由标准规定，必须不小于信号在介质上的<strong>往返传播时延</strong>——
+        这样才能保证发送方在发完最短帧之前一定能检测到最远端站点引发的冲突。
+        10/100 Mb/s 的 slotTime 是 512 bit times（64 字节，最小帧长 64 字节正是由此而来）；
+        千兆半双工速率提高 10 倍而传播时延不变，标准用<strong>载波扩展</strong>把 slotTime 拉长到 4096 bit times。
+      </p>
+      <p>
+        窗口随冲突次数<strong>指数翻倍</strong>（截断二进制指数退避），目的是让持续冲突的站点迅速散开；
+        第 10 次冲突后封顶 1023 个时隙不再翻倍，第 16 次冲突则放弃该帧。
+        取到 0 个时隙是允许的，表示本帧立即重发。
+      </p>
+      <p>
+        本 IP 不做载波扩展，把 slotTime 做成可配置的 <code>SLOT</code> 寄存器。
+        <code>SLOT</code> 只决定<strong>每个退避时隙多长</strong>，退避多久还要看<strong>取到几个时隙</strong>，两者相乘才是退避时长。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>概念</th><th>取值</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>时隙长度</td><td class="mono">SLOT</td><td>字节周期数，8 位宽，写 0 时硬件钳位到 1；复位 64（= 512 bit times，对应 10/100 Mb/s 的 slotTime）</td></tr>
+            <tr><td>时隙个数</td><td class="mono">LFSR[9:0] &amp; (2^attempt − 1)</td><td>截断二进制指数退避，<code>attempt</code> 为本帧已发生的冲突次数，第 10 次起封顶 1023 个时隙</td></tr>
+            <tr><td>退避时长</td><td class="mono">时隙个数 × SLOT</td><td>取到 0 个时隙即不额外等待</td></tr>
+            <tr><td>重传总间隔</td><td class="mono">时隙个数 × SLOT + max(IPG,8) + 1</td><td>比正常帧间隔（<code>max(IPG,8)</code>）多 1 拍，来自 <code>ST_BO</code> 交接</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><code>attempt</code> 在冲突当拍就加 1，而 <code>bo_rand</code> 是在 jam 码发完那一拍才采样，所以第 1 次冲突后掩码为 1、时隙个数只有 0 或 1；第 2 次掩码 3（0~3 个），第 3 次掩码 7（0~7 个）。</li>
+        <li><code>ST_BO</code> 持续拍数 = <code>时隙个数 × SLOT + 1</code>：取 0 个时隙时当拍就装载 <code>ifg_cnt</code> 转 <code>ST_IFG</code>，只占 1 拍；取 n≥1 个时隙时每个时隙计 <code>SLOT</code> 拍，末尾再加 1 拍退出。</li>
+        <li>多出的 1 拍来源：正常路径 <code>ifg_cnt</code> 在 FCS 末字节那一拍装载，<code>ST_IFG</code> 的第一拍与末字节重叠；冲突路径 jam 末字节占用的是 <code>ST_BO</code> 那一拍，<code>ST_IFG</code> 的倒计数晚一拍开始。</li>
+        <li>缩短 <code>SLOT</code> 只是为了压缩仿真时间：16 次冲突时单次退避最坏 1023 个时隙，<code>SLOT=64</code> 时约 6.5 万拍；<code>scn_excessive_collision</code> 因此把 <code>SLOT</code> 写成 2。</li>
+      </ul>
+      <div class="note">
+        <span class="k">实测案例</span>
+        <code>scn_collision</code> 配置 <code>SLOT=8</code>、<code>IPG=12</code>，注入 1 次冲突。波形状态序列为
+        <code>ST_JAM → ST_BO → ST_IFG → ST_IDLE → ST_PRE</code>，jam 码 <code>0xFF</code> 后 <code>gtx_en</code> 拉低，
+        到重发时 <code>gtx_en</code> 再次拉高共 <strong>13 拍</strong>。<br>
+        按公式 <code>13 = 0 × 8 + 12 + 1</code>：这次取到 <strong>0 个时隙</strong>（LFSR 低位为 0），<code>SLOT=8</code> 未被用到，
+        <code>ST_BO</code> 只占 1 拍。若取到 1 个时隙，<code>ST_BO</code> 持续 9 拍，间隔为 <code>8 + 13 = 21</code> 拍。<br>
+        确认方法：看波形里 <code>ST_BO</code> 段的长度（1 拍 = 0 个时隙，9 拍 = 1 个时隙）；监视器的 <code>ifg</code> 就是
+        <code>gtx_en=0</code> 的拍数，检查器只在 <code>ifg &lt; exp_ifg</code> 时报错，13 与 21 都判为正常。
+        取 0 个时隙是合法结果——802.3 的退避在 <code>0..2^n−1</code> 上均匀取值。
+      </div>
+
+      <p>
+        <strong>如何预期时隙个数</strong>：单次取值由伪随机数决定，无法事先精确预期，能预期的是<strong>取值范围、分布和间隔的离散取值集合</strong>。
+        <code>r = LFSR[9:0] &amp; (2^attempt − 1)</code>，其中 <code>LFSR</code> 初值 <code>0xACE1</code>、每个时钟推进一次，与发送状态无关。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>第 n 次冲突</th><th>r 的范围</th><th>期望 E[r]</th><th>间隔（SLOT=8、IPG=12）</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">1</td><td class="mono">0 ~ 1</td><td class="mono">0.5</td><td>13 或 21 拍</td></tr>
+            <tr><td class="mono">2</td><td class="mono">0 ~ 3</td><td class="mono">1.5</td><td>13 / 21 / 29 / 37 拍</td></tr>
+            <tr><td class="mono">3</td><td class="mono">0 ~ 7</td><td class="mono">3.5</td><td>13 ~ 69 拍，步长 8</td></tr>
+            <tr><td class="mono">≥ 10</td><td class="mono">0 ~ 1023</td><td class="mono">≈ 511.5</td><td>13 ~ 8197 拍</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>取值在 <code>0 .. 2^min(n,10) − 1</code> 内近似均匀，期望约 <code>(2^n − 1) / 2</code>；间隔只能取 <code>max(IPG,8) + 1 + k × SLOT</code> 这类离散值。</li>
+        <li>从波形反推：<code>r = (ST_BO 拍数 − 1) / SLOT</code>；从监视器反推：<code>r = (ifg − max(IPG,8) − 1) / SLOT</code>，结果必须整除，这是判断退避是否正常最直接的判据。</li>
+        <li>检查器只判下界（<code>ifg &lt; exp_ifg</code> 才报错），不会发现"时隙个数异常偏大"；要严格检查需另加一条 r 范围断言。</li>
+        <li>需要精确预测时，可在 TB 里复刻同一套 LFSR（相同初值、每拍推进），在 jam 结束那一拍取 <code>lfsr[9:0] &amp; mask</code>；但它依赖冲突发生的具体拍数（受主机与 PHY 注入时序影响），因此通常以"范围 + 整除 + 分布"为准，长时间回归中 r 的分布应接近均匀。</li>
+      </ul>
+
       <h3 id="ch02-6">2.6 接收引擎规格</h3>
-      <h4>2.6.1 帧组装与 FCS 分离</h4>
+      <h4 id="ch02-6-1">2.6.1 帧组装与 FCS 分离</h4>
       <ul>
         <li>IDLE 态等待 <code>rx_en</code> 且 <code>grx_dv</code> 有效；帧起始拍即按前导码规则处理（首字节为 <code>0xD5</code> 时直接进入数据态）。</li>
         <li>前导码态：字节为 <code>0x55</code> 继续计数，为 <code>0xD5</code> 进入数据态，其它值判前导码错误并转入 DROP 等待帧结束。</li>
@@ -990,7 +1165,7 @@
         <li>帧结束（<code>grx_dv</code> 拉低）时做一次性判定，判定期间不再接收新帧。</li>
       </ul>
 
-      <h4>2.6.2 帧结束判定优先级</h4>
+      <h4 id="ch02-6-2">2.6.2 帧结束判定优先级</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th>判定优先级</th><th>条件</th><th>结果</th></tr></thead>
@@ -1004,7 +1179,7 @@
           </tbody>
         </table>
       </div>
-      <h4>2.6.3 目的地址过滤</h4>
+      <h4 id="ch02-6-3">2.6.3 目的地址过滤</h4>
       <ul>
         <li>取帧前 6 个数据字节作为目的地址 DA[0..5]（DA[0] 为线上第一个字节）。</li>
         <li>命中条件：本机 MAC 地址（<code>ADDR_HI</code> / <code>ADDR_LO</code>）或全 F 广播地址；数据不足 6 字节时目的地址不完整。</li>
@@ -1012,7 +1187,7 @@
         <li>未命中的帧<strong>静默丢弃</strong>：不置任何 STATUS 位、不计入 ERR_CNT、不产生事件。</li>
       </ul>
 
-      <h4>2.6.4 帧缓冲、描述符与溢出</h4>
+      <h4 id="ch02-6-4">2.6.4 帧缓冲、描述符与溢出</h4>
       <ul>
         <li>帧缓冲 4096 字节、描述符队列 8 项，均为环形结构；<strong>整帧写入缓冲后才生成描述符</strong>（存储转发）。</li>
         <li>接收过程中逐字节检查剩余空间：<code>已用 + 帧内偏移 + 1 &gt; 4096</code> 时置溢出标志并停止写入。</li>
@@ -1021,7 +1196,7 @@
         <li>主机按描述符顺序读出，<code>rx_dout_last</code> 标记帧尾；帧尾握手后释放该帧的缓冲空间与描述符。</li>
       </ul>
 
-      <h4>2.6.5 事件与统计</h4>
+      <h4 id="ch02-6-5">2.6.5 事件与统计</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th class="mono">事件</th><th>触发条件</th><th>副作用</th></tr></thead>
@@ -1039,6 +1214,25 @@
         以上事件在 rx_clk 域以 toggle 形式输出，顶层同步到 clk 域后转成单拍脉冲再送入 CSR，
         因此状态位与计数器的更新相对帧结束有固定的几拍延迟。
       </div>
+
+      <h4 id="ch02-6-6">2.6.6 长度处理：短帧与超长帧</h4>
+      <p>接收方向的长度判定在<strong>帧结束时刻一次性完成</strong>（存储转发），因此长度异常一律<strong>整帧丢弃</strong>，不存在截断后提交主机的路径。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>情况</th><th>判定条件</th><th>处理与可观测结果</th></tr></thead>
+          <tbody>
+            <tr><td>短帧</td><td>帧总长（数据 + FCS）&lt; 64 字节，或数据不足 1 字节</td><td>长度错误：整帧丢弃，置 <code>STATUS.RX_LEN_ERR</code>，ERR_CNT+1；不写描述符、不提交主机</td></tr>
+            <tr><td>超长帧</td><td>帧总长 &gt; <code>MAX_LEN</code>（复位 1518，12 位）</td><td>长度错误：整帧丢弃，置 <code>STATUS.RX_LEN_ERR</code>，ERR_CNT+1</td></tr>
+            <tr><td>放宽 MAX_LEN 后的超长帧</td><td>总长 ≤ 写入的 MAX_LEN</td><td>整帧正常提交主机，置 <code>STATUS.RX_DONE</code>、RX_CNT+1</td></tr>
+            <tr><td>超出帧缓冲容量</td><td>已用 + 帧内偏移 + 1 &gt; 4096 字节</td><td>接收中停止写入并置溢出标志，帧结束判为溢出：整帧丢弃，置 <code>STATUS.RX_OVF</code>，ERR_CNT+1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>长度错误在判定优先级中排第 2：帧错误 &gt; 长度错误 &gt; CRC 错误 &gt; 地址过滤 &gt; 溢出；同一帧满足多个条件时只按最高优先级上报一次。</li>
+        <li>丢弃帧不推进写指针，其占用的缓冲空间会被后续帧覆盖，不污染已提交帧。</li>
+        <li>描述符长度字段为 12 位、帧缓冲 4096 字节，因此即使把 <code>MAX_LEN</code> 写到最大（4095），可接收的数据长度仍受缓冲容量约束。</li>
+      </ul>
 
       <h3 id="ch02-7">2.7 寄存器规格</h3>
       <div class="table-wrap">
@@ -1061,7 +1255,7 @@
           </tbody>
         </table>
       </div>
-      <h4>2.7.1 访问规则</h4>
+      <h4 id="ch02-7-1">2.7.1 访问规则</h4>
       <ul>
         <li>APB 为零等待周期：<code>pready</code> 恒为 1，<code>prdata</code> / <code>pslverr</code> 组合输出，在访问拍即有效。</li>
         <li>仅字对齐地址（<code>paddr[1:0]=0</code>）且落在已映射范围内才返回正常响应；其余地址返回 <code>PSLVERR</code>，读数据为 0，且不产生寄存器副作用。</li>
@@ -1071,7 +1265,7 @@
         <li>中断为电平信号：<code>irq = IRQ_EN &amp;&amp; (STATUS ≠ 0)</code>，清除 STATUS 相应位后自动拉低。</li>
       </ul>
 
-      <h4>2.7.2 CTRL 字段</h4>
+      <h4 id="ch02-7-2">2.7.2 CTRL 字段</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th class="mono">位</th><th class="mono">名称</th><th class="mono">属性</th><th class="mono">复位</th><th>说明</th></tr></thead>
@@ -1088,7 +1282,7 @@
         </table>
       </div>
 
-      <h4>2.7.3 STATUS 字段（W1C）</h4>
+      <h4 id="ch02-7-3">2.7.3 STATUS 字段（W1C）</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th class="mono">位</th><th class="mono">名称</th><th>置位条件</th><th>清除方式</th></tr></thead>
@@ -1105,7 +1299,7 @@
         </table>
       </div>
 
-      <h4>2.7.4 配置与统计寄存器</h4>
+      <h4 id="ch02-7-4">2.7.4 配置与统计寄存器</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th class="mono">偏移</th><th class="mono">名称</th><th class="mono">属性</th><th class="mono">复位</th><th>说明</th></tr></thead>
@@ -1184,7 +1378,7 @@
         </table>
       </div>
 
-      <h4>2.9.1 设计假设</h4>
+      <h4 id="ch02-9-1">2.9.1 设计假设</h4>
       <ul>
         <li><code>clk</code> 与 <code>rx_clk</code> 同频（125MHz），允许存在固定相位差；验证平台中 rx_clk 相对 clk 偏移 2ns。</li>
         <li>事件 toggle 跨域要求相邻两次同类事件的间隔大于同步链延迟（帧间隔远大于该值）。</li>
@@ -1274,7 +1468,7 @@
         <figcaption>图 3-1 验证平台结构（4 agent + 2 线监视器 + 参考模型 + 检查器 + 覆盖率）</figcaption>
       </figure>
 
-      <h4>3.1.1 层次划分</h4>
+      <h4 id="ch03-1-1">3.1.1 层次划分</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th>层次</th><th>组件</th><th>职责</th></tr></thead>
@@ -1289,7 +1483,7 @@
         </table>
       </div>
 
-      <h4>3.1.2 数据流与判定点</h4>
+      <h4 id="ch03-1-2">3.1.2 数据流与判定点</h4>
       <div class="table-wrap">
         <table>
           <thead><tr><th>数据流</th><th class="mono">起点 → 终点</th><th>用途</th></tr></thead>
@@ -1342,7 +1536,7 @@
         </table>
       </div>
 
-      <h4>3.4.1 帧重组规则</h4>
+      <h4 id="ch03-4-1">3.4.1 帧重组规则</h4>
       <ul>
         <li><strong>主机字节流</strong>：<code>valid &amp;&amp; ready</code> 握手时入队，遇到 <code>last</code> 标记切帧并写出事务。</li>
         <li><strong>GMII 线</strong>：以 <code>gtx_en</code> / <code>grx_dv</code> 界定帧包络；包络内先识别前导码 <code>0x55</code> 与 SFD <code>0xD5</code>，SFD 之后的全部字节记为 raw（数据 + FCS），由参考模型拆分。</li>
@@ -1382,7 +1576,7 @@
         再把当前 IPG 记为下一帧的判定基准，避免「配置刚改、上一帧已按旧值收尾」造成的误报。
       </div>
 
-      <h4>3.5.1 end_of_check 收口检查</h4>
+      <h4 id="ch03-5-1">3.5.1 end_of_check 收口检查</h4>
       <p>
         激励与检查运行在 UVM runtime 分支：driver / monitor / 用例都挂在 <code>main_phase</code>，
         <strong>全部收口检查合并在环境的 <code>shutdown_phase</code> 内</strong>（不再使用
@@ -1447,7 +1641,7 @@
         </table>
       </div>
 
-      <h4>3.7.1 采样源</h4>
+      <h4 id="ch03-7-1">3.7.1 采样源</h4>
       <ul>
         <li><code>cg_csr</code> / <code>cg_htx</code> / <code>cg_gtx</code> / <code>cg_hrx</code>：分别由 APB 监视器、主机发送监视器、GMII 发送监视器、主机接收监视器的事务直接采样。</li>
         <li><code>cg_rx_verdict</code>：由参考模型的判定结果项采样，包含总长、目的地址类型、丢弃原因、是否提交、混杂模式与双工模式。</li>
@@ -1532,7 +1726,7 @@
         </table>
       </div>
 
-      <h4>4.1.1 随机压力用例（gmii_mac_stress_test）</h4>
+      <h4 id="ch04-1-1">4.1.1 随机压力用例（gmii_mac_stress_test）</h4>
       <p>
         压力用例不跑定向场景，而是三线程并发：发送线程随机帧长 1~1514 字节与随机字节间空闲；
         接收线程随机帧长 60~1514 字节、随机目的地址（单播匹配 / 广播 / 单播不匹配 / 组播），
@@ -1542,7 +1736,7 @@
         收尾统一做计数器交叉核对。
       </p>
 
-      <h4>4.1.2 各用例的场景清单（执行顺序）</h4>
+      <h4 id="ch04-1-2">4.1.2 各用例的场景清单（执行顺序）</h4>
       <p>
         四个功能用例启动各自序列，主要定向场景在
         <code>gmii_mac_base_sequence.sv</code> 的 <code>scn_*</code> 任务里；方向用例通过关闭对侧检查缩小比对范围。
@@ -1574,7 +1768,7 @@
         </li>
       </ul>
 
-      <h4>4.1.3 主回归 gmii_mac_test 场景明细（20 个）</h4>
+      <h4 id="ch04-1-3">4.1.3 主回归 gmii_mac_test 场景明细（20 个）</h4>
       <p>下表按 <code>gmii_mac_sequence.sv</code> 的调用顺序列出各定向场景的帧长、注入次数和配置值。编号沿用旧版，已剥离的纯 CSR 场景不再列出。</p>
       <div class="table-wrap">
         <table>
@@ -1946,6 +2140,37 @@ iVBORw0KGgoAAAANSUhEUgAACFwAAANYCAIAAAB8N/zBAAAQAElEQVR4AeydBWAUVxPH7y5ueAju7u5Q
 <footer>
   <p class="foot-note">GMII UVM 验证手册 · gmii_vbd_uvm · Su2520 / taohu</p>
 </footer>
+
+<script>
+(function () {
+  var toc = document.querySelector('.toc');
+  if (!toc) return;
+
+  function setOpen(li, open) {
+    var btn = li.querySelector(':scope > .toc-row > .toc-toggle');
+    var sub = li.querySelector(':scope > ol');
+    if (!btn || !sub) return;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    sub.hidden = !open;
+    li.classList.toggle('open', open);
+  }
+
+  toc.addEventListener('click', function (e) {
+    var btn = e.target.closest('.toc-toggle');
+    if (btn) {
+      e.preventDefault();
+      var li = btn.closest('li');
+      setOpen(li, btn.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
+    var link = e.target.closest('a');
+    if (link) {
+      var parent = link.closest('li');
+      if (parent) setOpen(parent, true);
+    }
+  });
+})();
+</script>
 
 </body>
 </html>
