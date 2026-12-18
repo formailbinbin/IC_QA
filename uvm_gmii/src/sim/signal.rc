@@ -1,0 +1,83 @@
+Magic 271485
+Revision Verdi_R-2020.12-SP2
+
+; Window Layout <x> <y> <width> <height> <signalwidth> <valuewidth>
+viewPort 0 28 3440 530 200 229
+
+; File list:
+; openDirFile [-d delimiter] [-s time_offset] [-rf auto_bus_rule_file] path_name file_name
+openDirFile -d / "" "/data2/project/Su2520/taohu/Su2520/gmii_vbd_uvm/sim/base/wave/gmii_mac_tx_test_1.fsdb"
+
+; file time scale:
+; fileTimeScale ### s|ms|us|ns|ps
+
+; signal spacing:
+signalSpacing 5
+
+; windowTimeUnit is used for zoom, cursor & marker
+; waveform viewport range
+zoom 0.000000 215384520.000000
+cursor 0.000000
+marker 0.000000
+
+; user define markers
+; userMarker time_pos marker_name color linestyle
+; visible top row signal index
+top 14
+; marker line index
+markerPos 29
+
+; event list
+; addEvent event_name event_expression
+; curEvent event_name
+
+
+
+COMPLEX_EVENT_BEGIN
+
+
+COMPLEX_EVENT_END
+
+
+
+; toolbar current search type
+; curSTATUS search_type
+curSTATUS ByChange
+
+
+addGroup "TX:HOST-->MAC"
+activeDirFile "" "/data2/project/Su2520/taohu/Su2520/gmii_vbd_uvm/sim/base/wave/gmii_mac_tx_test_1.fsdb"
+addSignal -h 20 /harness/U_DUT/tx_din[7:0]
+addSignal -h 20 -holdScope tx_din_valid
+addSignal -h 20 -holdScope tx_din_ready
+addSignal -h 20 -holdScope tx_din_last
+addGroup "TX:MAC-->PHY"
+addSignal -h 20 /harness/U_DUT/gtx_d[7:0]
+addSignal -h 20 -holdScope gtx_en
+addSignal -h 20 -holdScope gtx_er
+addGroup "RX:PHY-->AMC"
+addSignal -h 20 /harness/U_DUT/grx_d[7:0]
+addSignal -h 20 -holdScope grx_dv
+addSignal -h 20 -holdScope grx_er
+addGroup "RX:MAC-->HOST"
+addSignal -h 20 /harness/U_DUT/rx_dout[7:0]
+addSignal -h 20 -holdScope rx_dout_valid
+addSignal -h 20 -holdScope rx_dout_ready
+addSignal -h 20 -holdScope rx_dout_last
+addGroup "CSR"
+addSignal -h 20 /harness/U_DUT/u_csr/tx_en
+addSignal -h 20 -holdScope rx_en
+addSignal -h 20 -holdScope full_duplex
+addSignal -h 20 -holdScope promisc
+addSignal -h 20 -holdScope crc_chk
+addSignal -h 20 -holdScope tx_er_inject
+addSignal -h 20 -holdScope mac_addr_lo[31:0]
+addSignal -h 20 -holdScope mac_addr_hi[15:0]
+addSignal -h 20 -holdScope ipg_cfg[7:0]
+addSignal -h 20 -holdScope max_len_cfg[11:0]
+addSignal -h 20 -holdScope slot_cfg[7:0]
+addGroup "G6"
+
+; getSignalForm Scope Hierarchy Status
+; active file of getSignalForm
+
