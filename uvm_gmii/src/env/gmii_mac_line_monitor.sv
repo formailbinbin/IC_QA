@@ -31,6 +31,7 @@ class gmii_gtx_monitor extends uvm_monitor;
         int unsigned pre_cnt;
         int unsigned idle_cnt, crs_cnt, crs_max;
         int unsigned ifg_s, crs_wait_s, crs_idle_max_s;
+        int unsigned byte_idx, col_pos_s;
         bit [7:0]    raw[$];
 
         in_frame = 1'b0;
@@ -45,6 +46,8 @@ class gmii_gtx_monitor extends uvm_monitor;
                 idle_cnt = 0;
                 crs_cnt  = 0;
                 crs_max  = 0;
+                byte_idx = 0;
+                col_pos_s = 0;
                 raw.delete();
                 continue;
             end
@@ -56,6 +59,8 @@ class gmii_gtx_monitor extends uvm_monitor;
                     pre_ok     = 1'b1;
                     sfd_ok     = 1'b0;
                     col_seen   = 1'b0;
+                    col_pos_s  = 0;
+                    byte_idx   = 0;
                     er_seen    = 1'b0;
                     ifg_s      = idle_cnt;
                     crs_wait_s = crs_cnt;
@@ -66,8 +71,12 @@ class gmii_gtx_monitor extends uvm_monitor;
                     raw.delete();
                 end
 
-                if (vif.mon_cb.col_mon) col_seen = 1'b1;
+                if (vif.mon_cb.col_mon && !col_seen) begin
+                    col_seen  = 1'b1;
+                    col_pos_s = byte_idx;
+                end
                 if (vif.mon_cb.gtx_er)  er_seen  = 1'b1;
+                byte_idx++;
 
                 if (!sfd_ok) begin
                     if (vif.mon_cb.gtx_d == 8'hD5)      sfd_ok = 1'b1;
@@ -90,6 +99,7 @@ class gmii_gtx_monitor extends uvm_monitor;
                     tr.crs_wait     = crs_wait_s;
                     tr.crs_idle_max = crs_idle_max_s;
                     tr.col_seen     = col_seen;
+                    tr.col_pos      = col_pos_s;
                     tr.er_seen      = er_seen;
                     `uvm_info("GTXMON", tr.convert2string(), UVM_HIGH)
                     ap.write(tr);
