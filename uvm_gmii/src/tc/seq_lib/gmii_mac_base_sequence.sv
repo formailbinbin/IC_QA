@@ -241,12 +241,13 @@ class gmii_mac_v_sequence extends uvm_sequence;
         finish_item(it);
     endtask
 
-    task send_phy_col(int unsigned n);
+    task send_phy_col(int unsigned n, int unsigned offset = 0);
         gmii_phy_item it;
         it = gmii_phy_item::type_id::create("it");
         start_item(it, -1, phy_seqr);
         it.kind    = GMII_PHY_COL;
         it.col_cnt = n;
+        it.col_offset = offset;
         it.gap     = 0;
         it.crs_cycles = 0;
         it.crc_err = 1'b0;
@@ -271,14 +272,14 @@ class gmii_mac_v_sequence extends uvm_sequence;
         finish_item(it);
     endtask
 
-    // 主机发送一帧，同时由 PHY 注入 n 次冲突
-    task collide(int unsigned n, bit [7:0] d[$]);
+    // 主机发送一帧，同时由 PHY 注入 n 次冲突；offset 为 gtx_en 拉高后延迟的拍数
+    task collide(int unsigned n, bit [7:0] d[$], int unsigned offset = 0);
         fork
             begin
                 send_tx_frame(d);
             end
             begin
-                send_phy_col(n);
+                send_phy_col(n, offset);
             end
         join
     endtask
@@ -655,6 +656,37 @@ class gmii_mac_v_sequence extends uvm_sequence;
         wait_status(8'h01);
         clr_status();
         settle();
+
+        csr_wr(GMII_REG_SLOT, 32'd64);
+        settle();
+    endtask
+
+    //====================================================================
+    //  场景：冲突注入位置（前导码 / 数据起始 / 超过一个时隙 / FCS）
+    //====================================================================
+    task collide_at(int unsigned offset, int unsigned len);
+        collide(1, mk_frame(len, GMII_DEFAULT_MAC), offset);
+        wait_tx_idle();
+        settle();
+        wait_status(8'h01);
+        check_status_bit(GMII_ST_TX_COL, 1'b1);
+        clr_status();
+        settle();
+    endtask
+
+    task scn_collision_pos();
+        cfg_ctrl(1'b1, 1'b1, 1'b0, 1'b0, 1'b1, 1'b0, 1'b1);    // 半双工
+        csr_wr(GMII_REG_SLOT, 32'd8);
+        settle();
+        clr_status();
+        settle();
+
+        // offset 以 gtx_en 拉高后的拍数计：0~6 前导码、7 SFD、8 起数据、末尾 4 拍 FCS；
+        // COL 经顶层 3 拍同步，MAC 侧实际判定位置比注入点晚约 3 拍。
+        collide_at(0,   200);    // 前导码期间
+        collide_at(10,  200);    // 数据起始
+        collide_at(120, 200);    // 数据中段，已超过一个时隙（8 + 64 = 72 拍）
+        collide_at(202, 200);    // 数据末尾，接近 FCS（8 + 200 = 208 拍进入 FCS）
 
         csr_wr(GMII_REG_SLOT, 32'd64);
         settle();
