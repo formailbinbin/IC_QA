@@ -1,193 +1,196 @@
 //============================================================================
-//  File      : gmii_mac_coverage.sv
-//  Brief     : 功能覆盖率
-//              - cg_csr        ：APB 寄存器访问（地址 × 方向 × 错误响应）
-//              - cg_htx        ：主机发送帧长度
-//              - cg_gtx        ：GMII 发送线帧长 / 帧间间隙 / 冲突 / TX_ER / 载波等待
-//              - cg_hrx        ：主机接收帧长度
-//              - cg_rx_verdict ：接收帧判定（总长 × 目的地址类型 × 丢弃原因 ×
-//                                 混杂模式 × 双工模式）
+//  File      : gmii_mac_line_monitor.sv
+//  Brief     : 环境级监视器（GMII 发送线 / 接收线帧重组）
 //============================================================================
-`ifndef GMII_MAC_COVERAGE__SV
-`define GMII_MAC_COVERAGE__SV
+`ifndef GMII_MAC_LINE_MONITOR__SV
+`define GMII_MAC_LINE_MONITOR__SV
 
-class gmii_mac_coverage extends uvm_subscriber #(gmii_apb_item);
+`timescale 1ns/1ps
 
-    `uvm_component_utils(gmii_mac_coverage)
+class gmii_gtx_monitor extends uvm_monitor;
 
-    uvm_analysis_imp_htx #(gmii_host_tx_item,     gmii_mac_coverage) htx_imp;
-    uvm_analysis_imp_gtx #(gmii_gtx_item,         gmii_mac_coverage) gtx_imp;
-    uvm_analysis_imp_grx #(gmii_grx_item,         gmii_mac_coverage) grx_imp;
-    uvm_analysis_imp_hrx #(gmii_host_rx_item,     gmii_mac_coverage) hrx_imp;
-    uvm_analysis_imp_verdict #(gmii_rx_verdict_item, gmii_mac_coverage) verdict_imp;
+    `uvm_component_utils(gmii_gtx_monitor)
 
-    gmii_apb_item          tr_apb;
-    gmii_host_tx_item      tr_htx;
-    gmii_gtx_item          tr_gtx;
-    gmii_grx_item          tr_grx;
-    gmii_host_rx_item      tr_hrx;
-    gmii_rx_verdict_item   tr_v;
+    virtual gmii_tx_if vif;
+    uvm_analysis_port #(gmii_gtx_item) ap;
 
-    //------------------------------------------------------------------------
-    covergroup cg_csr;
-        cp_reg : coverpoint tr_apb.addr[7:0] {
-            bins ctrl     = {8'h00};
-            bins status   = {8'h04};
-            bins addr_lo  = {8'h08};
-            bins addr_hi  = {8'h0C};
-            bins ipg      = {8'h10};
-            bins maxlen   = {8'h14};
-            bins slot     = {8'h18};
-            bins cnt_clr  = {8'h1C};
-            bins tx_cnt   = {8'h20};
-            bins rx_cnt   = {8'h24};
-            bins err_cnt  = {8'h28};
-            bins col_cnt  = {8'h2C};
-            bins version  = {8'h30};
-            bins unmapped = default;
-        }
-        cp_dir : coverpoint tr_apb.write;
-        cp_err : coverpoint tr_apb.slverr;
-        cx_reg_dir : cross cp_reg, cp_dir;
-    endgroup
-
-    //------------------------------------------------------------------------
-    covergroup cg_htx;
-        cp_len : coverpoint tr_htx.data.size() {
-            bins one   = {1};
-            bins short = {[2:59]};
-            bins min   = {60};
-            bins mid   = {[61:1499]};
-            bins max   = {1500};
-            bins over  = {[1501:2048]};
-        }
-    endgroup
-
-    //------------------------------------------------------------------------
-    covergroup cg_gtx;
-        cp_len : coverpoint tr_gtx.raw.size() {
-            bins runt  = {[0:4]};
-            bins short = {[5:63]};
-            bins min   = {64};
-            bins mid   = {[65:1517]};
-            bins max   = {1518};
-            bins over  = {[1519:4100]};
-        }
-        cp_ifg : coverpoint tr_gtx.ifg {
-            bins g8     = {8};
-            bins g9_12  = {[9:12]};
-            bins g13_16 = {[13:16]};
-            bins g_big  = {[17:1000000]};
-        }
-        cp_col : coverpoint tr_gtx.col_seen;
-        cp_er  : coverpoint tr_gtx.er_seen;
-        cp_crs_idle : coverpoint tr_gtx.crs_idle_max {
-            bins none  = {0};
-            bins few   = {[1:63]};
-            bins defer = {[64:1000000]};
-        }
-    endgroup
-
-    //------------------------------------------------------------------------
-    covergroup cg_hrx;
-        cp_len : coverpoint tr_hrx.data.size() {
-            bins min  = {60};
-            bins mid  = {[61:1499]};
-            bins max  = {1500};
-            bins over = {[1501:2048]};
-        }
-    endgroup
-
-    //------------------------------------------------------------------------
-    covergroup cg_rx_verdict;
-        cp_total : coverpoint tr_v.total_len {
-            bins runt = {[0:63]};
-            bins min  = {64};
-            bins mid  = {[65:1517]};
-            bins max  = {1518};
-            bins over = {[1519:4096]};
-        }
-        cp_da : coverpoint tr_v.da_type {
-            bins unicast  = {GMII_DA_UNICAST};
-            bins bcast    = {GMII_DA_BROADCAST};
-            bins mcast    = {GMII_DA_MULTICAST};
-            bins mismatch = {GMII_DA_MISMATCH};
-            bins short    = {GMII_DA_SHORT};
-        }
-        cp_err : coverpoint tr_v.err_type {
-            bins none  = {GMII_ERR_NONE};
-            bins frame = {GMII_ERR_FRAME};
-            bins len   = {GMII_ERR_LEN};
-            bins crc   = {GMII_ERR_CRC};
-            bins da    = {GMII_ERR_DA};
-            bins ovf   = {GMII_ERR_OVF};
-        }
-        cp_accept  : coverpoint tr_v.accept;
-        cp_promisc : coverpoint tr_v.promisc;
-        cp_duplex  : coverpoint tr_v.full_duplex;
-        cx_promisc_da   : cross cp_promisc, cp_da;
-        cx_duplex_accept: cross cp_duplex, cp_accept;
-    endgroup
-
-    //------------------------------------------------------------------------
     function new(string name, uvm_component parent);
         super.new(name, parent);
-        htx_imp     = new("htx_imp", this);
-        gtx_imp     = new("gtx_imp", this);
-        grx_imp     = new("grx_imp", this);
-        hrx_imp     = new("hrx_imp", this);
-        verdict_imp = new("verdict_imp", this);
-        cg_csr         = new();
-        cg_htx         = new();
-        cg_gtx         = new();
-        cg_hrx         = new();
-        cg_rx_verdict  = new();
+        ap = new("ap", this);
     endfunction
 
-    function void write(gmii_apb_item t);
-        tr_apb = t;
-        cg_csr.sample();
+    function void build_phase(uvm_phase phase);
+        super.build_phase(phase);
+        if (!uvm_config_db#(virtual gmii_tx_if)::get(this, "", "vif", vif))
+            `uvm_fatal("NOVIF", "未配置 virtual gmii_tx_if")
     endfunction
 
-    function void write_htx(gmii_host_tx_item t);
-        tr_htx = t;
-        cg_htx.sample();
+    task main_phase(uvm_phase phase);
+        bit          in_frame;
+        bit          pre_ok, sfd_ok, col_seen, er_seen;
+        int unsigned pre_cnt;
+        int unsigned idle_cnt, crs_cnt, crs_max;
+        int unsigned ifg_s, crs_wait_s, crs_idle_max_s;
+        int unsigned byte_idx, col_pos_s;
+        bit [7:0]    raw[$];
+
+        in_frame = 1'b0;
+        idle_cnt = 0;
+        crs_cnt  = 0;
+        crs_max  = 0;
+
+        forever begin
+            @(vif.mon_cb);
+            if (vif.rst_n !== 1'b1) begin
+                in_frame = 1'b0;
+                idle_cnt = 0;
+                crs_cnt  = 0;
+                crs_max  = 0;
+                byte_idx = 0;
+                col_pos_s = 0;
+                raw.delete();
+                continue;
+            end
+
+            if (vif.mon_cb.gtx_en) begin
+                if (!in_frame) begin
+                    in_frame   = 1'b1;
+                    pre_cnt    = 0;
+                    pre_ok     = 1'b1;
+                    sfd_ok     = 1'b0;
+                    col_seen   = 1'b0;
+                    col_pos_s  = 0;
+                    byte_idx   = 0;
+                    er_seen    = 1'b0;
+                    ifg_s      = idle_cnt;
+                    crs_wait_s = crs_cnt;
+                    crs_idle_max_s = crs_max;
+                    idle_cnt   = 0;
+                    crs_cnt    = 0;
+                    crs_max    = 0;
+                    raw.delete();
+                end
+
+                if (vif.mon_cb.col_mon && !col_seen) begin
+                    col_seen  = 1'b1;
+                    col_pos_s = byte_idx;
+                end
+                if (vif.mon_cb.gtx_er)  er_seen  = 1'b1;
+                byte_idx++;
+
+                if (!sfd_ok) begin
+                    if (vif.mon_cb.gtx_d == 8'hD5)      sfd_ok = 1'b1;
+                    else if (vif.mon_cb.gtx_d == 8'h55) pre_cnt++;
+                    else                                pre_ok = 1'b0;
+                end
+                else begin
+                    raw.push_back(vif.mon_cb.gtx_d);
+                end
+            end
+            else begin
+                if (in_frame) begin
+                    gmii_gtx_item tr;
+                    tr = gmii_gtx_item::type_id::create("tr");
+                    tr.pre_cnt      = pre_cnt;
+                    tr.pre_ok       = pre_ok;
+                    tr.sfd_ok       = sfd_ok;
+                    tr.raw          = raw;
+                    tr.ifg          = ifg_s;
+                    tr.crs_wait     = crs_wait_s;
+                    tr.crs_idle_max = crs_idle_max_s;
+                    tr.col_seen     = col_seen;
+                    tr.col_pos      = col_pos_s;
+                    tr.er_seen      = er_seen;
+                    `uvm_info("GTXMON", tr.convert2string(), UVM_HIGH)
+                    ap.write(tr);
+                    in_frame = 1'b0;
+                    raw.delete();
+                end
+                idle_cnt++;
+                if (vif.mon_cb.crs_mon) begin
+                    crs_cnt++;
+                    if (crs_cnt > crs_max) crs_max = crs_cnt;
+                end
+                else begin
+                    crs_cnt = 0;
+                end
+            end
+        end
+    endtask
+
+endclass
+class gmii_grx_monitor extends uvm_monitor;
+
+    `uvm_component_utils(gmii_grx_monitor)
+
+    virtual gmii_rx_if vif;
+    uvm_analysis_port #(gmii_grx_item) ap;
+
+    function new(string name, uvm_component parent);
+        super.new(name, parent);
+        ap = new("ap", this);
     endfunction
 
-    function void write_gtx(gmii_gtx_item t);
-        tr_gtx = t;
-        cg_gtx.sample();
+    function void build_phase(uvm_phase phase);
+        super.build_phase(phase);
+        if (!uvm_config_db#(virtual gmii_rx_if)::get(this, "", "vif", vif))
+            `uvm_fatal("NOVIF", "未配置 virtual gmii_rx_if")
     endfunction
 
-    function void write_grx(gmii_grx_item t);
-        tr_grx = t;
-    endfunction
+    task main_phase(uvm_phase phase);
+        bit          in_frame;
+        bit          pre_ok, sfd_ok, er_seen;
+        int unsigned pre_cnt;
+        bit [7:0]    raw[$];
 
-    function void write_hrx(gmii_host_rx_item t);
-        tr_hrx = t;
-        cg_hrx.sample();
-    endfunction
+        in_frame = 1'b0;
 
-    function void write_verdict(gmii_rx_verdict_item t);
-        tr_v = t;
-        cg_rx_verdict.sample();
-    endfunction
+        forever begin
+            @(vif.mon_cb);
+            if (vif.rst_n !== 1'b1) begin
+                in_frame = 1'b0;
+                raw.delete();
+                continue;
+            end
 
-    function void report_phase(uvm_phase phase);
-        `uvm_info("COV", $sformatf("CSR 覆盖率 %0.2f%%, 主机发送 %0.2f%%, GMII 发送 %0.2f%%, 主机接收 %0.2f%%, 接收判定 %0.2f%%",
-                                   cg_csr.get_coverage(), cg_htx.get_coverage(),
-                                   cg_gtx.get_coverage(), cg_hrx.get_coverage(),
-                                   cg_rx_verdict.get_coverage()), UVM_NONE)
-        `uvm_info("COV", $sformatf("GMII 发送细分：帧长 %0.2f%%, 帧间间隙 %0.2f%%, 冲突 %0.2f%%, TX_ER %0.2f%%, 空闲载波 %0.2f%%",
-                                   cg_gtx.cp_len.get_coverage(), cg_gtx.cp_ifg.get_coverage(),
-                                   cg_gtx.cp_col.get_coverage(), cg_gtx.cp_er.get_coverage(),
-                                   cg_gtx.cp_crs_idle.get_coverage()), UVM_NONE)
-        `uvm_info("COV", $sformatf("接收判定细分：总长 %0.2f%%, 目的地址 %0.2f%%, 丢弃原因 %0.2f%%, 混杂×地址 %0.2f%%, 双工×提交 %0.2f%%",
-                                   cg_rx_verdict.cp_total.get_coverage(), cg_rx_verdict.cp_da.get_coverage(),
-                                   cg_rx_verdict.cp_err.get_coverage(),
-                                   cg_rx_verdict.cx_promisc_da.get_coverage(),
-                                   cg_rx_verdict.cx_duplex_accept.get_coverage()), UVM_NONE)
-    endfunction
+            if (vif.mon_cb.grx_dv) begin
+                if (!in_frame) begin
+                    in_frame = 1'b1;
+                    pre_cnt  = 0;
+                    pre_ok   = 1'b1;
+                    sfd_ok   = 1'b0;
+                    er_seen  = 1'b0;
+                    raw.delete();
+                end
+
+                if (vif.mon_cb.grx_er) er_seen = 1'b1;
+
+                if (!sfd_ok) begin
+                    if (vif.mon_cb.grx_d == 8'hD5)      sfd_ok = 1'b1;
+                    else if (vif.mon_cb.grx_d == 8'h55) pre_cnt++;
+                    else                                pre_ok = 1'b0;
+                end
+                else begin
+                    raw.push_back(vif.mon_cb.grx_d);
+                end
+            end
+            else begin
+                if (in_frame) begin
+                    gmii_grx_item tr;
+                    tr = gmii_grx_item::type_id::create("tr");
+                    tr.pre_cnt = pre_cnt;
+                    tr.pre_ok  = pre_ok;
+                    tr.sfd_ok  = sfd_ok;
+                    tr.raw     = raw;
+                    tr.er_seen = er_seen;
+                    `uvm_info("GRXMON", tr.convert2string(), UVM_HIGH)
+                    ap.write(tr);
+                    in_frame = 1'b0;
+                    raw.delete();
+                end
+            end
+        end
+    endtask
 
 endclass
 
