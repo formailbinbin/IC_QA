@@ -17,6 +17,7 @@ class gmii_gtx_item extends uvm_sequence_item;
     int unsigned crs_wait;        // 本帧起始前 CRS 连续有效的周期数
     int unsigned crs_idle_max;    // 上一帧结束以来空闲期间 CRS 连续有效的最长拍数
     bit          col_seen;        // 发送期间是否观测到冲突（该帧被放弃）
+    int unsigned col_pos;         // 首次观测到冲突时距帧起始（gtx_en 拉高）的拍数
     bit          er_seen;         // 发送期间是否出现 TX_ER
 
     `uvm_object_utils_begin(gmii_gtx_item)
@@ -28,6 +29,7 @@ class gmii_gtx_item extends uvm_sequence_item;
         `uvm_field_int(crs_wait, UVM_ALL_ON)
         `uvm_field_int(crs_idle_max, UVM_ALL_ON)
         `uvm_field_int(col_seen, UVM_ALL_ON)
+        `uvm_field_int(col_pos,  UVM_ALL_ON)
         `uvm_field_int(er_seen,  UVM_ALL_ON)
     `uvm_object_utils_end
 
@@ -36,8 +38,8 @@ class gmii_gtx_item extends uvm_sequence_item;
     endfunction
 
     function string convert2string();
-        return $sformatf("GTX pre=%0d pre_ok=%0b sfd_ok=%0b raw=%0d ifg=%0d crs_wait=%0d col=%0b er=%0b",
-                         pre_cnt, pre_ok, sfd_ok, raw.size(), ifg, crs_wait, col_seen, er_seen);
+        return $sformatf("GTX pre=%0d pre_ok=%0b sfd_ok=%0b raw=%0d ifg=%0d crs_wait=%0d col=%0b col_pos=%0d er=%0b",
+                         pre_cnt, pre_ok, sfd_ok, raw.size(), ifg, crs_wait, col_seen, col_pos, er_seen);
     endfunction
 
 endclass
