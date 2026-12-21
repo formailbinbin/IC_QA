@@ -31,6 +31,7 @@ class gmii_mac_sequence extends gmii_mac_v_sequence;
 
         scn_half_duplex();
         scn_collision();
+        scn_collision_pos();
         scn_excessive_collision();
         scn_defer();
 
