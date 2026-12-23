@@ -431,7 +431,7 @@
             <ol class="toc-sub" id="toc-ch04-1" hidden>
               <li><a href="#ch04-1-1">4.1.1 随机压力用例（gmii_mac_stress_test）</a></li>
               <li><a href="#ch04-1-2">4.1.2 各用例的场景清单（执行顺序）</a></li>
-              <li><a href="#ch04-1-3">4.1.3 主回归 gmii_mac_test 场景明细（20 个）</a></li>
+              <li><a href="#ch04-1-3">4.1.3 主回归 gmii_mac_test 场景明细（21 个）</a></li>
               <li><a href="#ch04-csr">4.1.4 独立寄存器用例</a></li>
             </ol>
           </li>
@@ -558,6 +558,18 @@
             <tr><td class="mono">irq</td><td>MAC → 主机</td><td class="mono">1</td><td class="mono">clk</td><td>电平中断 = IRQ_EN &amp;&amp; STATUS ≠ 0</td></tr>
           </tbody>
         </table>
+      </div>
+
+      <div class="note">
+        <span class="k">CRS / COL 的现实意义</span>
+        交换式全双工点对点已是主流，物理上不会碰撞，MAC 忽略 <code>CRS</code> / <code>COL</code>；
+        IEEE 802.3 已于 2011 年弃用中继器，半双工仅在 10/100 Mb/s 保留，千兆半双工几乎不用，10 Gb/s 及以上没有半双工。<br>
+        不同接口对这两根线的处理：MII / GMII 仍定义 <code>CRS</code> / <code>COL</code>（全双工下行为未定义，MAC 可忽略）；
+        RMII 把载波与数据有效复用成 <code>CRS_DV</code>，没有独立 <code>COL</code>；
+        RGMII 完全没有（<code>TX_CTL = TX_EN + TX_ER</code>、<code>RX_CTL = RX_DV + RX_ER</code>）；
+        SGMII / 1000BASE-X / 10 Gb/s 及以上是串行 PCS 接口，没有这两个概念。<br>
+        本 IP 保留 <code>crs</code> / <code>col</code> 端口与整套半双工逻辑（载波推迟、jam、退避重传），
+        是为了兼容共享介质和双工误配置场景；<code>CTRL.FULL_DUPLEX = 1</code> 时这些逻辑完全不触发。
       </div>
 
       <h3 id="ch01-2">1.2 帧格式与 FCS</h3>
@@ -1744,19 +1756,19 @@
       </p>
       <ul>
         <li>
-          <strong>gmii_mac_test</strong>（<code>gmii_mac_sequence</code>，收发双向，20 个场景）：
+          <strong>gmii_mac_test</strong>（<code>gmii_mac_sequence</code>，收发双向，21 个场景）：
           <code>scn_tx_full_duplex</code> 全双工发送 → <code>scn_rx_full_duplex</code> 全双工接收 →
           <code>scn_addr_filter</code> 地址过滤 → <code>scn_rx_errors</code> 接收错误 → <code>scn_len_limits</code> 长度边界 →
           <code>scn_ipg</code> 帧间间隙 → <code>scn_tx_er</code> TX_ER 注入 → <code>scn_half_duplex</code> 半双工收发 →
-          <code>scn_collision</code> 冲突重传 → <code>scn_excessive_collision</code> 过度冲突 → <code>scn_defer</code> 载波侦听 →
+          <code>scn_collision</code> 冲突重传 → <code>scn_collision_pos</code> 冲突注入位置 → <code>scn_excessive_collision</code> 过度冲突 → <code>scn_defer</code> 载波侦听 →
           <code>scn_rx_ovf</code> 接收溢出 → <code>scn_back_to_back</code> 背靠背帧 → <code>scn_tx_fifo_pressure</code> 发送 FIFO 压力 →
           <code>scn_rx_backpressure</code> 接收反压 → <code>scn_error_priority</code> 错误优先级 → <code>scn_enable_gate</code> 使能门控 →
           <code>scn_status_irq</code> STATUS 与中断 → <code>scn_cnt_clr</code> 计数器清零 →
           <code>scn_final</code> 收尾比对
         </li>
         <li>
-          <strong>gmii_mac_tx_test</strong>（<code>gmii_mac_tx_sequence</code>，<code>chk_rx = 0</code>，8 个场景）：
-          全双工发送 → 帧间间隙 → TX_ER 注入 → 半双工收发 → 冲突重传 → 过度冲突 → 载波侦听 → 收尾比对
+          <strong>gmii_mac_tx_test</strong>（<code>gmii_mac_tx_sequence</code>，<code>chk_rx = 0</code>，9 个场景）：
+          全双工发送 → 帧间间隙 → TX_ER 注入 → 半双工收发 → 冲突重传 → 冲突注入位置 → 过度冲突 → 载波侦听 → 收尾比对
         </li>
         <li>
           <strong>gmii_mac_rx_test</strong>（<code>gmii_mac_rx_sequence</code>，<code>chk_tx = 0</code>，6 个场景）：
@@ -1768,7 +1780,7 @@
         </li>
       </ul>
 
-      <h4 id="ch04-1-3">4.1.3 主回归 gmii_mac_test 场景明细（20 个）</h4>
+      <h4 id="ch04-1-3">4.1.3 主回归 gmii_mac_test 场景明细（21 个）</h4>
       <p>下表按 <code>gmii_mac_sequence.sv</code> 的调用顺序列出各定向场景的帧长、注入次数和配置值。编号沿用旧版，已剥离的纯 CSR 场景不再列出。</p>
       <div class="table-wrap">
         <table>
@@ -1783,6 +1795,7 @@
             <tr><td class="mono">10</td><td class="mono">scn_tx_er</td><td>TX_ER_INJECT=1，FCS 那 4 拍拉高 gtx_er</td></tr>
             <tr><td class="mono">11</td><td class="mono">scn_half_duplex</td><td>半双工发送 + 半双工接收（好帧、CRC 错帧）</td></tr>
             <tr><td class="mono">12</td><td class="mono">scn_collision</td><td>冲突重传 1 / 2 / 3 次（64/100/200B 帧，SLOT=8），TX_COL 置位、帧最终发出</td></tr>
+            <tr><td class="mono">新增</td><td class="mono">scn_collision_pos</td><td>冲突注入位置：200B 帧分别在 gtx_en 拉高后第 0 / 10 / 120 / 202 拍注入冲突（前导码 / 数据起始 / 超过一个时隙 / 数据末尾），SLOT=8，验证各位置冲突后仍能重传发出</td></tr>
             <tr><td class="mono">13</td><td class="mono">scn_excessive_collision</td><td>16 次冲突（SLOT=2）→ TX_ERR 且丢帧；恢复 SLOT 后正常发送</td></tr>
             <tr><td class="mono">14</td><td class="mono">scn_defer</td><td>载波侦听：CRS 有效 200 拍 / 24 拍期间必须推迟发送</td></tr>
             <tr><td class="mono">15</td><td class="mono">scn_rx_ovf</td><td>接收缓冲溢出：字节上限（挂起主机接收 + 6×1000B）、描述符上限（12×60B 短帧）</td></tr>
@@ -1914,7 +1927,7 @@ make ncrun tc=tc_reg_quickly_addr_adhesion seed=1
     <section id="ch06">
       <h2><span class="num">CHAPTER 06</span>实测结果</h2>
       <p class="lead">
-        当前结果来自远端 <code>gmii_vbd_uvm</code> 的 VCS 回归（批次 <code>csrC</code>）：<code>make cmp</code> 成功，<code>seed=1</code> 下 7/7 通过。旧版日志、收发统计和覆盖率仅供对照。
+        当前结果来自远端 <code>gmii_vbd_uvm</code> 的 VCS 回归（批次 <code>colposA</code>）：<code>make cmp</code> 成功，<code>seed=1</code> 下 7/7 通过。旧版日志、收发统计和覆盖率仅供对照。
       </p>
       <div id="result-slot">
         <h3>6.1 回归汇总</h3>
@@ -1924,8 +1937,8 @@ make ncrun tc=tc_reg_quickly_addr_adhesion seed=1
               <tr><th>用例</th><th>APB 匹配</th><th>APB 失配 / 未匹配</th><th>UVM_ERROR / UVM_FATAL</th><th>结论</th></tr>
             </thead>
             <tbody>
-              <tr><td class="mono">gmii_mac_test</td><td>185</td><td>0 / 0</td><td>0 / 0</td><td>PASS</td></tr>
-              <tr><td class="mono">gmii_mac_tx_test</td><td>68</td><td>0 / 0</td><td>0 / 0</td><td>PASS</td></tr>
+              <tr><td class="mono">gmii_mac_test</td><td>201</td><td>0 / 0</td><td>0 / 0</td><td>PASS</td></tr>
+              <tr><td class="mono">gmii_mac_tx_test</td><td>84</td><td>0 / 0</td><td>0 / 0</td><td>PASS</td></tr>
               <tr><td class="mono">gmii_mac_rx_test</td><td>58</td><td>0 / 0</td><td>0 / 0</td><td>PASS</td></tr>
               <tr><td class="mono">gmii_mac_stress_test</td><td>15</td><td>0 / 0</td><td>0 / 0</td><td>PASS</td></tr>
               <tr><td class="mono">tc_reg_data_adhesion</td><td>449</td><td>0 / 0</td><td>0 / 0</td><td>PASS</td></tr>
@@ -1935,7 +1948,7 @@ make ncrun tc=tc_reg_quickly_addr_adhesion seed=1
           </table>
         </div>
 
-        <p>本批次原始日志位于远端 <code>gmii_vbd_uvm/sim/base/log/&lt;tc&gt;_1_csrC.log</code>。<code>tc_reg_hw_reset</code> 日志确认采到上电硬件复位，释放后整字前门读回匹配 13/13。</p>
+        <p>本批次原始日志位于远端 <code>gmii_vbd_uvm/sim/base/log/&lt;tc&gt;_1_colposA.log</code>。<code>tc_reg_hw_reset</code> 日志确认采到上电硬件复位，释放后整字前门读回匹配 13/13；<code>gmii_mac_test</code> 日志显示冲突注入位置覆盖率 100%（前导码 / 时隙内 / 超过一个时隙三个区间全部命中）。</p>
 
         <h3>6.2 主回归日志摘录（旧版）</h3>
         <pre class="code"><code>UVM_INFO ../env/gmii_mac_env.sv(106) @ 688120000: uvm_test_top.env [ENV] END_OF_CHECK 静态检查通过
